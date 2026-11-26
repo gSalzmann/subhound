@@ -178,7 +178,9 @@ Para ter um atalho **Subhound** na Área de Trabalho, com o ícone do programa, 
 
 ## Como usar
 
-1. Clique no nome da pasta, no topo, e escolha onde estão os vídeos.
+<img src="docs/img/welcome.png" alt="Primeira abertura: a tela inicial com o botão Escolher pasta" width="900">
+
+1. Clique no nome da pasta, no topo (ou em **Escolher pasta** na tela inicial), e escolha onde estão os vídeos.
 2. Abra a engrenagem → **Provedores** e preencha as chaves dos provedores que você usa. O **Testar conexão**
    diz na hora se cada um está funcionando.
 3. Clique num vídeo e em **Buscar legendas** — ou em **Buscar para todos** para a lista inteira.

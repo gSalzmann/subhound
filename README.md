@@ -178,7 +178,9 @@ To get a **Subhound** shortcut on the Desktop, with the program's icon, double-c
 
 ## Using it
 
-1. Click the folder name at the top and choose where your videos are.
+<img src="docs/img/welcome.png" alt="First run: the welcome screen with the Escolher pasta button" width="900">
+
+1. Click the folder name at the top (or **Escolher pasta** on the welcome screen) and choose where your videos are.
 2. Open the gear icon → **Provedores** and fill in the keys of the providers you use. **Testar conexão**
    tells you right away whether each one works.
 3. Click a video and then **Buscar legendas** — or **Buscar para todos** for the whole list.
