@@ -6,9 +6,15 @@ A janela é uma página (ui/index.html) exibida pelo pywebview, que usa o
 WebView2 do Windows. Este arquivo liga a página ao núcleo em Python.
 
 Requer:  pip install pywebview
+
+Opções de linha de comando:
+  --lang pt|en        força o idioma da interface (o padrão é o do Windows)
+  --atalho [pasta]    cria o atalho "Subhound" na Área de Trabalho (ou na pasta) e sai
+  --autoteste <arq>   abre a janela, grava em <arq> o que foi carregado e fecha (usado pelo build)
 """
 
 import ctypes
+import json
 import os
 import subprocess
 import sys
@@ -16,10 +22,17 @@ import webbrowser
 from ctypes import wintypes
 from pathlib import Path
 
-AQUI = Path(__file__).resolve().parent
+# No Subhound.exe (PyInstaller) os arquivos da interface ficam na pasta temporária _MEIPASS.
+CONGELADO = bool(getattr(sys, "frozen", False))
+AQUI = Path(getattr(sys, "_MEIPASS", "") or Path(__file__).resolve().parent)
 sys.path.insert(0, str(AQUI))
 
 import nucleo  # noqa: E402
+
+# Idioma da interface: o do Windows; --lang pt / --lang en força um deles (para testes).
+if "--lang" in sys.argv[:-1]:
+    nucleo.definir_lingua(sys.argv[sys.argv.index("--lang") + 1].lower()[:2])
+t = nucleo.t
 
 nucleo.migrar_config_antiga()
 
@@ -38,8 +51,10 @@ except ImportError:
     tkinter.Tk().withdraw()
     messagebox.showerror(
         "Subhound",
-        "Falta instalar um componente.\n\nAbra o Prompt de Comando e execute:\n\n"
-        "    python -m pip install pywebview\n\ndepois abra o programa de novo.")
+        t("Falta instalar um componente.\n\nAbra o Prompt de Comando e execute:\n\n"
+          "    python -m pip install pywebview\n\ndepois abra o programa de novo.",
+          "A component is missing.\n\nOpen the Command Prompt and run:\n\n"
+          "    python -m pip install pywebview\n\nthen open the program again."))
     sys.exit(1)
 
 TITULO = "Subhound"
@@ -122,6 +137,7 @@ class Api:
         c = {k: v for k, v in self._config().items() if k in nucleo.PADROES}
         c["arquivo_config"] = str(nucleo.ARQ_CONFIG)
         c["versao"] = nucleo.APP_VERSION
+        c["lingua"] = nucleo.LINGUA
         return c
 
     def salvar_config(self, dados):
@@ -156,12 +172,12 @@ class Api:
             elif provedor == "gestdown":
                 p = nucleo.Gestdown()
             else:
-                return {"ok": False, "erro": "Provedor desconhecido."}
+                return {"ok": False, "erro": t("Provedor desconhecido.", "Unknown provider.")}
             return {"ok": True, "mensagem": p.testar()}
         except nucleo.ErroAPI as e:
             return {"ok": False, "erro": str(e)}
         except Exception as e:  # noqa: BLE001
-            return {"ok": False, "erro": f"Erro inesperado: {e}"}
+            return {"ok": False, "erro": t(f"Erro inesperado: {e}", f"Unexpected error: {e}")}
 
     # ---------- pasta ----------
 
@@ -178,13 +194,13 @@ class Api:
     def listar(self, pasta, subpastas):
         pasta = (pasta or "").strip()
         if not pasta:
-            return {"ok": False, "erro": "Escolha a pasta com seus vídeos."}
+            return {"ok": False, "erro": t("Escolha a pasta com seus vídeos.", "Choose the folder with your videos.")}
         if not Path(pasta).is_dir():
-            return {"ok": False, "erro": f"Pasta não encontrada: {pasta}"}
+            return {"ok": False, "erro": t(f"Pasta não encontrada: {pasta}", f"Folder not found: {pasta}")}
         try:
             itens, cortou = nucleo.listar_videos(pasta, bool(subpastas))
         except OSError as e:
-            return {"ok": False, "erro": f"Não consegui ler a pasta: {e.strerror or e}"}
+            return {"ok": False, "erro": t(f"Não consegui ler a pasta: {e.strerror or e}", f"Could not read the folder: {e.strerror or e}")}
         self._videos = itens
         self._obras = {}
         self._cfg = nucleo.salvar_config({"pasta": pasta, "subpastas": bool(subpastas)})
@@ -212,15 +228,15 @@ class Api:
         (em paralelo) e mostra cada resultado assim que ele chega."""
         p = self._obter_provedores().get(provedor)
         if p is None:
-            return {"ok": False, "erro": "Este provedor não está mais ativo."}
-        idioma = idioma or "pt-br"
+            return {"ok": False, "erro": t("Este provedor não está mais ativo.", "This provider is no longer active.")}
+        idioma = idioma or nucleo.PADROES["idioma"]
         chave = (int(i), idioma)
         try:
             opcoes, obra = nucleo.buscar_em_um(p, self._video(i), idioma, self._obras.get(chave))
         except nucleo.ErroAPI as e:
             return {"ok": False, "erro": str(e)}
         except Exception as e:  # noqa: BLE001
-            return {"ok": False, "erro": f"Erro inesperado: {e}"}
+            return {"ok": False, "erro": t(f"Erro inesperado: {e}", f"Unexpected error: {e}")}
         if obra is not None:
             self._obras[chave] = obra       # pista para os provedores consultados em seguida
         return {"ok": True, "opcoes": opcoes,
@@ -229,10 +245,12 @@ class Api:
     def baixar(self, i, provedor, ref, idioma):
         p = self._obter_provedores().get(provedor)
         if p is None:
-            return {"ok": False, "erro": "Este provedor não está mais ativo. Busque de novo."}
+            return {"ok": False, "erro": t("Este provedor não está mais ativo. Busque de novo.",
+                              "This provider is no longer active. Search again.")}
         if provedor == "opensubtitles" and not p.api_key:
             return {"ok": False, "sem_chave": True,
-                    "erro": "Para baixar do OpenSubtitles é preciso informar a chave de API."}
+                    "erro": t("Para baixar do OpenSubtitles é preciso informar a chave de API.",
+                              "Downloading from OpenSubtitles requires an API key.")}
         try:
             video = self._video(i)
             info = nucleo.interpretar_nome(video.stem)
@@ -243,7 +261,7 @@ class Api:
         except nucleo.ErroAPI as e:
             return {"ok": False, "erro": str(e)}
         except Exception as e:  # noqa: BLE001
-            return {"ok": False, "erro": f"Erro inesperado: {e}"}
+            return {"ok": False, "erro": t(f"Erro inesperado: {e}", f"Unexpected error: {e}")}
         self._videos[int(i)]["tem_legenda"] = True
         return {"ok": True, "arquivo": destino.name, "provedor": provedor,
                 "restantes": extra.get("restantes"), "renova": extra.get("renova"), "aviso": extra.get("aviso")}
@@ -252,23 +270,80 @@ class Api:
 def criar_atalho(pasta=None):
     """Cria o atalho "Subhound" (com o ícone do programa) na Área de Trabalho ou na
     pasta informada. Uso:  python subhound.pyw --atalho [pasta]"""
-    pythonw = Path(sys.executable).with_name("pythonw.exe")
-    ambiente = dict(os.environ,
-                    SUBHOUND_PY=str(pythonw if pythonw.exists() else sys.executable),
-                    SUBHOUND_APP=str(AQUI / "subhound.pyw"), SUBHOUND_DIR=str(AQUI), SUBHOUND_ICO=str(ICONE),
-                    SUBHOUND_DESTINO=str(Path(pasta).resolve()) if pasta else "")
+    if CONGELADO:       # o atalho aponta para o próprio Subhound.exe, que já traz o ícone
+        alvo, argumentos, icone = sys.executable, "", sys.executable
+        trabalho = str(Path(sys.executable).parent)
+    else:
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        alvo = str(pythonw if pythonw.exists() else sys.executable)
+        argumentos, icone, trabalho = f'"{AQUI / "subhound.pyw"}"', str(ICONE), str(AQUI)
+    ambiente = dict(os.environ, SUBHOUND_ALVO=alvo, SUBHOUND_ARGS=argumentos, SUBHOUND_DIR=trabalho,
+                    SUBHOUND_ICO=icone, SUBHOUND_DESTINO=str(Path(pasta).resolve()) if pasta else "")
     comando = ("$d = $env:SUBHOUND_DESTINO; if (-not $d) { $d = [Environment]::GetFolderPath('Desktop') }; "
                "$s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Subhound.lnk')); "
-               "$s.TargetPath = $env:SUBHOUND_PY; $s.Arguments = '\"' + $env:SUBHOUND_APP + '\"'; "
+               "$s.TargetPath = $env:SUBHOUND_ALVO; $s.Arguments = $env:SUBHOUND_ARGS; "
                "$s.WorkingDirectory = $env:SUBHOUND_DIR; $s.IconLocation = $env:SUBHOUND_ICO; "
                "$s.Description = 'Subhound'; $s.Save(); $s.FullName")
     r = subprocess.run(["powershell", "-NoProfile", "-Command", comando], env=ambiente,
                        capture_output=True, text=True, creationflags=0x08000000)
-    if r.returncode == 0 and r.stdout.strip():
-        print("Atalho criado:", r.stdout.strip())
+    ok = r.returncode == 0 and bool(r.stdout.strip())
+    texto = (t("Atalho criado:", "Shortcut created:") + " " + r.stdout.strip() if ok
+             else t("Não foi possível criar o atalho.", "Could not create the shortcut.") + " " + r.stderr.strip())
+    print(texto)
+    if CONGELADO:       # o .exe não tem console: avisa numa caixa de mensagem
+        caixa(texto, 0x40 if ok else 0x10)
+    return ok
+
+
+def caixa(texto, opcoes=0x40):
+    """Caixa de mensagem do Windows; devolve o botão escolhido (6 = Sim)."""
+    return ctypes.windll.user32.MessageBoxW(None, texto, "Subhound", opcoes)
+
+
+def conferir_webview2(perguntar=True):
+    """A janela é desenhada pelo WebView2 (vem no Windows 11 e junto com o Edge). Sem ele o
+    pywebview cairia no motor do Internet Explorer, que não abre esta interface."""
+    try:
+        from webview.platforms import winforms
+        if winforms.renderer == "edgechromium":
+            return True
+    except Exception as e:  # não deu para saber: segue e deixa o pywebview decidir
+        print("conferir_webview2:", e)
         return True
-    print("Não foi possível criar o atalho.", r.stderr.strip())
+    if not perguntar:
+        return False
+    sim = caixa(t("O Subhound precisa do Microsoft Edge WebView2, que não foi encontrado neste computador.\n\n"
+                  "Abrir a página da Microsoft para baixá-lo?",
+                  "Subhound needs Microsoft Edge WebView2, which was not found on this computer.\n\n"
+                  "Open Microsoft's page to download it?"), 0x34) == 6      # Sim/Não + aviso
+    if sim:
+        webbrowser.open("https://developer.microsoft.com/microsoft-edge/webview2/")
     return False
+
+
+def autoteste(janela, arquivo):
+    """Espera a página ficar pronta, grava em `arquivo` o que foi carregado e fecha a janela."""
+    import time
+    dados = {"ok": False}
+    try:
+        for _ in range(160):
+            if janela.evaluate_js("document.body.classList.contains('pronto')"):
+                break
+            time.sleep(0.25)
+        dados = janela.evaluate_js(
+            "({ok: document.body.classList.contains('pronto'), titulo: document.title, lingua: LINGUA,"
+            " lang: document.documentElement.lang, versao: S.cfg.versao, config: S.cfg.arquivo_config,"
+            " botao: (document.querySelector('#heroi button, #rodape button') || {}).innerText || '',"
+            " logo: !!document.querySelector('.logo .marca-svg'), motor: navigator.userAgent})")
+    except Exception as e:  # noqa: BLE001
+        dados = {"ok": False, "erro": str(e)}
+    dados["portatil"] = nucleo.PORTATIL
+    try:                # a internet funciona de dentro do programa? (o Gestdown não exige conta)
+        dados["rede"] = nucleo.Gestdown().testar()
+    except Exception as e:  # noqa: BLE001
+        dados["rede"] = f"FALHOU: {e}"
+    Path(arquivo).write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+    janela.destroy()
 
 
 def main():
@@ -279,6 +354,12 @@ def main():
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("gSalzmann.Subhound")
     except Exception:
         pass
+    em_teste = "--autoteste" in sys.argv[:-1]
+    if not conferir_webview2(perguntar=not em_teste):
+        if em_teste:
+            Path(sys.argv[sys.argv.index("--autoteste") + 1]).write_text(
+                json.dumps({"ok": False, "erro": "WebView2 não encontrado"}), encoding="utf-8")
+        sys.exit(1)
     api = Api()
     tema = api._tema()
     janela = webview.create_window(
@@ -287,7 +368,10 @@ def main():
         background_color=CORES_JANELA[tema], text_select=False)
     api._janela = janela
     janela.events.shown += lambda: estilizar_janela(janela, tema)
-    webview.start()
+    if em_teste:
+        webview.start(autoteste, (janela, sys.argv[sys.argv.index("--autoteste") + 1]))
+    else:
+        webview.start()
 
 
 if __name__ == "__main__":

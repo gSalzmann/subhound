@@ -13,6 +13,7 @@ import os
 import re
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -23,17 +24,51 @@ import zipfile
 from pathlib import Path
 
 APP_NAME = "Subhound"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 USER_AGENT = f"{APP_NAME} v{APP_VERSION}"
+
+
+# ----------------------------------------------------------------------------
+# Idioma da interface: português se o Windows estiver em português, inglês nos demais
+# ----------------------------------------------------------------------------
+
+def lingua_do_windows():
+    try:
+        import ctypes
+        primario = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
+        return "pt" if primario == 0x16 else "en"      # 0x16 = LANG_PORTUGUESE
+    except Exception:
+        return "en"
+
+
+LINGUA = lingua_do_windows()
+
+
+def t(pt, en):
+    """O texto no idioma da interface."""
+    return en if LINGUA == "en" else pt
 
 EXTENSOES_VIDEO = {".mkv", ".mp4", ".avi", ".mov", ".wmv", ".m4v", ".mpg",
                    ".mpeg", ".ts", ".webm", ".flv", ".divx", ".ogm"}
 EXTENSOES_LEGENDA = {".srt", ".sub", ".ass", ".ssa", ".vtt"}
 
-PASTA_CONFIG = Path(os.environ.get("APPDATA", Path.home())) / APP_NAME
+
+def pasta_do_programa():
+    """Onde está o Subhound.exe (ou o subhound.pyw, quando roda pelo código-fonte)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+# Modo portátil: havendo um config.json ao lado do programa (pode estar vazio), as
+# configurações e o erro.log ficam ali, e não em %APPDATA%\Subhound.
+PASTA_PROGRAMA = pasta_do_programa()
+PORTATIL = (PASTA_PROGRAMA / "config.json").is_file()
+_APPDATA = Path(os.environ.get("APPDATA", Path.home()))
+PASTA_CONFIG = PASTA_PROGRAMA if PORTATIL else _APPDATA / APP_NAME
 ARQ_CONFIG = PASTA_CONFIG / "config.json"
 # Pasta usada quando o programa ainda se chamava "Legendas" (ver migrar_config_antiga).
-PASTA_CONFIG_ANTIGA = PASTA_CONFIG.parent / "LegendasOS"
+PASTA_CONFIG_ANTIGA = _APPDATA / "LegendasOS"
 
 # Opções gravadas em config.json e seus valores padrão.
 PADROES = {
@@ -47,6 +82,18 @@ PADROES = {
     "subsource_ativo": True, "subsource_api_key": "",
     "gestdown_ativo": True,
 }
+
+
+def definir_lingua(lingua):
+    """Fixa o idioma da interface ("pt" ou "en") e, com ele, o idioma em que as
+    legendas são buscadas por padrão."""
+    global LINGUA
+    LINGUA = "en" if lingua == "en" else "pt"
+    PADROES["idioma"] = "en" if LINGUA == "en" else "pt-br"
+
+
+definir_lingua(LINGUA)
+
 CHAVES_CONTA = ("os_ativo", "api_key", "usuario", "senha", "subdl_ativo", "subdl_api_key",
                 "legendasnet_ativo", "legendasnet_email", "legendasnet_senha",
                 "subsource_ativo", "subsource_api_key", "gestdown_ativo")
@@ -201,7 +248,8 @@ def gravar_legenda(destino, conteudo):
     try:
         Path(destino).write_bytes(conteudo)
     except OSError as e:
-        raise ErroAPI(f"Não consegui salvar a legenda em {destino}: {e.strerror}")
+        raise ErroAPI(t(f"Não consegui salvar a legenda em {destino}: {e.strerror}",
+                              f"Could not save the subtitle to {destino}: {e.strerror}"))
 
 
 # ----------------------------------------------------------------------------
@@ -282,18 +330,20 @@ def http(url, metodo="GET", cabecalhos=None, corpo=None, timeout=30):
             erro = e
         if tentativa < tentativas - 1:
             time.sleep(1.2 * (tentativa + 1))
-    raise ErroAPI(f"Falha de conexão: {_explicar_conexao(erro)}")
+    raise ErroAPI(t("Falha de conexão: ", "Connection failed: ") + _explicar_conexao(erro))
 
 
 def _explicar_conexao(erro):
     texto = str(erro)
     if isinstance(erro, (ConnectionResetError, ConnectionAbortedError, http_client.RemoteDisconnected,
                          http_client.IncompleteRead)) or "10054" in texto or "10053" in texto:
-        return "o servidor encerrou a conexão. Tente de novo em instantes."
+        return t("o servidor encerrou a conexão. Tente de novo em instantes.",
+                              "the server closed the connection. Try again in a moment.")
     if isinstance(erro, TimeoutError) or "timed out" in texto:
-        return "o servidor demorou demais para responder."
+        return t("o servidor demorou demais para responder.", "the server took too long to answer.")
     if "getaddrinfo" in texto or "11001" in texto:
-        return "sem acesso à internet ou o endereço do servidor não foi encontrado."
+        return t("sem acesso à internet ou o endereço do servidor não foi encontrado.",
+                              "no internet access, or the server address was not found.")
     return texto
 
 
@@ -308,7 +358,7 @@ def nova_opcao(provedor, ref, release, idioma, nomes, video, **extras):
     nivel, semelhanca = classificar(Path(video).stem, nomes)
     opcao = {
         "id": f"{provedor}:{ref}", "provedor": provedor, "ref": ref,
-        "release": release or "(sem nome)", "idioma": idioma,
+        "release": release or t("(sem nome)", "(no name)"), "idioma": idioma,
         "nivel": nivel, "similaridade": semelhanca,
         "downloads": None, "nota": 0, "automatica": False, "surdos": False,
         "confiavel": False, "partes": 1, "pacote": False, "data": "", "enviado_por": "",
@@ -371,7 +421,7 @@ class OpenSubtitles:
 
     def testar(self):
         if not self.api_key:
-            raise ErroAPI("Informe a chave de API.")
+            raise ErroAPI(t("Informe a chave de API.", "Enter the API key."))
         try:
             # A busca aceita qualquer chave; só o download a confere. Pedir um
             # arquivo inexistente valida a chave sem gastar a cota: chave boa
@@ -379,7 +429,7 @@ class OpenSubtitles:
             self._req("POST", "/download", corpo={"file_id": 0})
         except ErroAPI as e:
             if "403" in str(e) or "401" in str(e):
-                raise ErroAPI("O OpenSubtitles não aceitou a chave de API.")
+                raise ErroAPI(t("O OpenSubtitles não aceitou a chave de API.", "OpenSubtitles did not accept the API key."))
             if "406" not in str(e):
                 raise
         if self.usuario and self.senha:
@@ -387,9 +437,9 @@ class OpenSubtitles:
             try:
                 self.login()
             except ErroAPI as e:
-                raise ErroAPI(f"A chave funciona, mas o login falhou: {e}")
-            return f"Chave válida e login feito como {self.usuario}."
-        return "Chave válida."
+                raise ErroAPI(t(f"A chave funciona, mas o login falhou: {e}", f"The key works, but the login failed: {e}"))
+            return t(f"Chave válida e login feito como {self.usuario}.", f"Valid key, logged in as {self.usuario}.")
+        return t("Chave válida.", "Valid key.")
 
     def buscar(self, video, info, idiomas):
         """Devolve (opções, dados da obra)."""
@@ -476,21 +526,24 @@ class OpenSubtitles:
     def obter(self, ref, video, info):
         """Baixa a legenda. Devolve (conteúdo, extensão, extras)."""
         if not self.api_key:
-            raise ErroAPI("Para baixar do OpenSubtitles é preciso informar a chave de API.")
+            raise ErroAPI(t("Para baixar do OpenSubtitles é preciso informar a chave de API.",
+                              "Downloading from OpenSubtitles requires an API key."))
         aviso = None
         if self.usuario and self.senha and not self.token:
             try:
                 self.login()
             except ErroAPI as e:
-                aviso = f"Não consegui entrar no OpenSubtitles com seu usuário ({e}). Baixando sem login."
+                aviso = t(f"Não consegui entrar no OpenSubtitles com seu usuário ({e}). Baixando sem login.",
+                              f"Could not log in to OpenSubtitles with your user ({e}). Downloading without login.")
                 self.senha = ""
         r = self._req("POST", "/download", corpo={"file_id": int(ref)})
         link = r.get("link")
         if not link:
-            raise ErroAPI(r.get("message") or "O OpenSubtitles não retornou o link de download.")
+            raise ErroAPI(r.get("message") or t("O OpenSubtitles não retornou o link de download.",
+                              "OpenSubtitles did not return the download link."))
         status, _, conteudo = http(link, timeout=60)
         if status >= 400:
-            raise ErroAPI(f"O link de download falhou (HTTP {status}).")
+            raise ErroAPI(t(f"O link de download falhou (HTTP {status}).", f"The download link failed (HTTP {status})."))
         ext = os.path.splitext(r.get("file_name") or "")[1].lower()
         return conteudo, ext if ext in EXTENSOES_LEGENDA else ".srt", {
             "restantes": r.get("remaining"), "renova": r.get("reset_time"), "aviso": aviso}
@@ -524,9 +577,10 @@ class SubDL:
                 time.sleep(4 * (tentativa + 1))
                 continue
             if status == 403 or "not_authorized" in erro:
-                raise ErroCredencial("O SubDL não aceitou a chave de API.")
+                raise ErroCredencial(t("O SubDL não aceitou a chave de API.", "SubDL did not accept the API key."))
             if status == 429:
-                raise ErroAPI("Limite de uso do SubDL atingido. Tente mais tarde.")
+                raise ErroAPI(t("Limite de uso do SubDL atingido. Tente mais tarde.",
+                              "SubDL usage limit reached. Try again later."))
             if r.get("status") is False or status >= 400:
                 if "can't find" in erro.lower() or "not found" in erro.lower():
                     return {"subtitles": []}
@@ -535,9 +589,9 @@ class SubDL:
 
     def testar(self):
         if not self.api_key:
-            raise ErroAPI("Informe a chave de API.")
+            raise ErroAPI(t("Informe a chave de API.", "Enter the API key."))
         self._req({"film_name": "the matrix", "type": "movie", "languages": "EN", "subs_per_page": 1})
-        return "Chave válida."
+        return t("Chave válida.", "Valid key.")
 
     def buscar(self, video, info, idiomas, obra=None):
         codigos = [self.IDIOMAS[i] for i in idiomas.split(",") if i in self.IDIOMAS]
@@ -581,7 +635,7 @@ class SubDL:
 
     def obter(self, ref, video, info):
         if not str(ref).startswith("/subtitle/"):
-            raise ErroAPI("SubDL: endereço de download inválido.")
+            raise ErroAPI(t("SubDL: endereço de download inválido.", "SubDL: invalid download address."))
         self._ritmo.esperar()
         url = "https://dl.subdl.com" + ref + "?" + urllib.parse.urlencode({"api_key": self.api_key})
         status, cab, conteudo = http(url, timeout=60)
@@ -590,12 +644,15 @@ class SubDL:
             if status == 429 and "rate" not in erro:
                 limite = cab.get("x-ratelimit-limit")
                 espera = cab.get("retry-after")
-                raise ErroAPI("Limite diário de downloads do SubDL atingido"
-                              + (f" ({limite} por dia)" if limite else "")
-                              + (f". Renova em cerca de {max(1, round(int(espera) / 3600))} h." if str(espera).isdigit() else "."))
+                horas = max(1, round(int(espera) / 3600)) if str(espera).isdigit() else None
+                raise ErroAPI(t("Limite diário de downloads do SubDL atingido", "Daily download limit reached on SubDL")
+                              + (t(f" ({limite} por dia)", f" ({limite} per day)") if limite else "")
+                              + (t(f". Renova em cerca de {horas} h.", f". It renews in about {horas} h.") if horas else "."))
             if status == 429:
-                raise ErroAPI("O SubDL pediu para ir mais devagar. Aguarde um instante e tente de novo.")
-            raise ErroAPI(f"O SubDL recusou o download (HTTP {status}{' ' + erro if erro else ''}).")
+                raise ErroAPI(t("O SubDL pediu para ir mais devagar. Aguarde um instante e tente de novo.",
+                              "SubDL asked to slow down. Wait a moment and try again."))
+            detalhe = f"HTTP {status}{' ' + erro if erro else ''}"
+            raise ErroAPI(t(f"O SubDL recusou o download ({detalhe}).", f"SubDL refused the download ({detalhe})."))
         dados, ext = desempacotar(conteudo, video, info, "SubDL")
         restantes = cab.get("x-ratelimit-remaining")
         return dados, ext or ".srt", {"restantes": int(restantes) if str(restantes).isdigit() else None}
@@ -612,18 +669,20 @@ def desempacotar(conteudo, video, info, origem):
         with zipfile.ZipFile(io.BytesIO(conteudo)) as z:
             membro = escolher_no_zip(z.namelist(), video, info)
             if not membro:
-                raise ErroAPI(f"O pacote do {origem} não contém legenda para este vídeo.")
+                raise ErroAPI(t(f"O pacote do {origem} não contém legenda para este vídeo.",
+                              f"The archive from {origem} has no subtitle for this video."))
             return z.read(membro), os.path.splitext(membro)[1].lower()
     except zipfile.BadZipFile:
-        raise ErroAPI(f"O arquivo compactado do {origem} veio corrompido.")
+        raise ErroAPI(t(f"O arquivo compactado do {origem} veio corrompido.", f"The archive from {origem} is corrupted."))
 
 
 def _extrair_rar(conteudo, video, info, origem):
     """O Python não abre RAR sozinho; usa o tar.exe que vem no Windows 10/11."""
     tar = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tar.exe"
     if not tar.exists():
-        raise ErroAPI("Esta legenda veio compactada em RAR e este Windows não tem como abri-la. Escolha outra opção.")
-    with tempfile.TemporaryDirectory(prefix="legendas_") as tmp:
+        raise ErroAPI(t("Esta legenda veio compactada em RAR e este Windows não tem como abri-la. Escolha outra opção.",
+                              "This subtitle came packed as RAR and this Windows cannot open it. Pick another one."))
+    with tempfile.TemporaryDirectory(prefix="subhound_") as tmp:
         arquivo = Path(tmp) / "pacote.rar"
         saida = Path(tmp) / "conteudo"
         saida.mkdir()
@@ -632,14 +691,16 @@ def _extrair_rar(conteudo, video, info, origem):
             r = subprocess.run([str(tar), "-xf", str(arquivo), "-C", str(saida)], capture_output=True,
                                timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except (OSError, subprocess.TimeoutExpired):
-            raise ErroAPI(f"Não consegui abrir o pacote RAR do {origem}.")
+            raise ErroAPI(t(f"Não consegui abrir o pacote RAR do {origem}.", f"Could not open the RAR archive from {origem}."))
         nomes = {str(p.relative_to(saida)).replace("\\", "/"): p for p in saida.rglob("*") if p.is_file()}
         if not nomes:
-            raise ErroAPI(f"Não consegui abrir o pacote RAR do {origem}"
-                          + (" (protegido por senha)." if b"assphrase" in r.stderr or b"ncrypt" in r.stderr else "."))
+            raise ErroAPI(t(f"Não consegui abrir o pacote RAR do {origem}", f"Could not open the RAR archive from {origem}")
+                          + (t(" (protegido por senha).", " (password protected).")
+                             if b"assphrase" in r.stderr or b"ncrypt" in r.stderr else "."))
         membro = escolher_no_zip(list(nomes), video, info)
         if not membro:
-            raise ErroAPI(f"O pacote do {origem} não contém legenda para este vídeo.")
+            raise ErroAPI(t(f"O pacote do {origem} não contém legenda para este vídeo.",
+                              f"The archive from {origem} has no subtitle for this video."))
         return nomes[membro].read_bytes(), os.path.splitext(membro)[1].lower()
 
 
@@ -688,19 +749,22 @@ class LegendasNet:
             if self.token and not forcar and time.time() - self._token_hora < 50 * 60:
                 return
             if not (self.email and self.senha):
-                raise ErroAPI("Informe e-mail e senha do Legendas.net.")
+                raise ErroAPI(t("Informe e-mail e senha do Legendas.net.", "Enter your Legendas.net e-mail and password."))
             status, _, dados = http(f"{self.BASE}/api/v1/login", "POST",
                                     corpo={"email": self.email, "password": self.senha})
             r = _json(dados)
             if status == 401:
                 msg = str(r.get("message") or "")
                 if "activated" in msg:
-                    raise ErroCredencial("Sua conta do Legendas.net ainda não foi ativada.")
-                raise ErroCredencial("O Legendas.net não aceitou o e-mail ou a senha.")
+                    raise ErroCredencial(t("Sua conta do Legendas.net ainda não foi ativada.",
+                              "Your Legendas.net account has not been activated yet."))
+                raise ErroCredencial(t("O Legendas.net não aceitou o e-mail ou a senha.",
+                              "Legendas.net did not accept the e-mail or the password."))
             if status == 429:
-                raise ErroAPI("Muitas tentativas de login no Legendas.net. Aguarde um minuto.")
+                raise ErroAPI(t("Muitas tentativas de login no Legendas.net. Aguarde um minuto.",
+                              "Too many login attempts on Legendas.net. Wait a minute."))
             if status >= 400 or not r.get("access_token"):
-                raise ErroAPI(f"Legendas.net: falha no login (HTTP {status}).")
+                raise ErroAPI(t(f"Legendas.net: falha no login (HTTP {status}).", f"Legendas.net: login failed (HTTP {status})."))
             self.token = r["access_token"]
             self._token_hora = time.time()
             self.tipo_conta = str((r.get("user") or {}).get("user_type", ""))
@@ -716,14 +780,16 @@ class LegendasNet:
             if status != 401:
                 break
         if status == 429:
-            raise ErroAPI("O Legendas.net pediu para ir mais devagar. Aguarde um minuto e tente de novo.")
+            raise ErroAPI(t("O Legendas.net pediu para ir mais devagar. Aguarde um minuto e tente de novo.",
+                              "Legendas.net asked to slow down. Wait a minute and try again."))
         return status, cab, dados
 
     def testar(self):
         self._login(forcar=True)
         if self.tipo_conta == "0":
-            return "Login feito. Conta gratuita: 15 downloads por dia."
-        return "Login feito."
+            return t("Login feito. Conta gratuita: 15 downloads por dia.",
+                              "Logged in. Free account: 15 downloads per day.")
+        return t("Login feito.", "Logged in.")
 
     def buscar(self, video, info, idiomas, obra=None):
         if not any(i.startswith("pt") for i in idiomas.split(",")):
@@ -767,7 +833,7 @@ class LegendasNet:
 
     def obter(self, ref, video, info):
         if not str(ref).startswith("/api/"):
-            raise ErroAPI("Legendas.net: endereço de download inválido.")
+            raise ErroAPI(t("Legendas.net: endereço de download inválido.", "Legendas.net: invalid download address."))
         self._ritmo_download.esperar()
         status, cab, dados = self._get(ref)
         tipo = (cab.get("Content-Type") or "").lower()
@@ -780,8 +846,9 @@ class LegendasNet:
         msg = str(_json(dados).get("message") or _json(dados).get("msg") or f"HTTP {status}")
         if "limit" in msg.lower():
             # O site responde 200 com um JSON quando a cota diária acaba.
-            raise ErroAPI("Limite diário de downloads do Legendas.net atingido (15 por dia na conta gratuita).")
-        raise ErroAPI(f"Legendas.net: não foi possível baixar ({msg}).")
+            raise ErroAPI(t("Limite diário de downloads do Legendas.net atingido (15 por dia na conta gratuita).",
+                              "Daily download limit reached on Legendas.net (15 per day on the free account)."))
+        raise ErroAPI(t(f"Legendas.net: não foi possível baixar ({msg}).", f"Legendas.net: the download failed ({msg})."))
 
 
 # ----------------------------------------------------------------------------
@@ -814,10 +881,11 @@ class SubSource:
                 if tentativa == 0 and isinstance(espera, (int, float)) and espera <= 20:
                     time.sleep(espera + 0.5)       # limite por minuto: vale esperar e repetir
                     continue
-                raise ErroAPI("Limite de uso do SubSource atingido. Tente de novo mais tarde.")
+                raise ErroAPI(t("Limite de uso do SubSource atingido. Tente de novo mais tarde.",
+                              "SubSource usage limit reached. Try again later."))
             break
         if status in (401, 403):
-            raise ErroCredencial("O SubSource não aceitou a chave de API.")
+            raise ErroCredencial(t("O SubSource não aceitou a chave de API.", "SubSource did not accept the API key."))
         if status == 404:
             return ({}, b"") if bruto else {}
         if status >= 400 or (isinstance(r, dict) and r.get("success") is False):
@@ -827,9 +895,9 @@ class SubSource:
 
     def testar(self):
         if not self.api_key:
-            raise ErroAPI("Informe a chave de API.")
+            raise ErroAPI(t("Informe a chave de API.", "Enter the API key."))
         self._get("/movies/search", {"searchType": "imdb", "imdb": "tt0133093"})
-        return "Chave válida."
+        return t("Chave válida.", "Valid key.")
 
     def _achar_obra(self, info, obra):
         """Descobre o identificador da obra no SubSource (por IMDb; se não der, pelo título)."""
@@ -904,10 +972,11 @@ class SubSource:
 
     def obter(self, ref, video, info):
         if not str(ref).isdigit():
-            raise ErroAPI("SubSource: identificador de legenda inválido.")
+            raise ErroAPI(t("SubSource: identificador de legenda inválido.", "SubSource: invalid subtitle id."))
         cab, conteudo = self._get(f"/subtitles/{ref}/download", bruto=True)
         if not conteudo:
-            raise ErroAPI("O SubSource não encontrou mais esta legenda. Busque de novo.")
+            raise ErroAPI(t("O SubSource não encontrou mais esta legenda. Busque de novo.",
+                              "SubSource no longer has this subtitle. Search again."))
         dados, ext = desempacotar(conteudo, video, info, "SubSource")
         return dados, ext or ".srt", {}
 
@@ -938,18 +1007,21 @@ class Gestdown:
                 continue
             break
         if status == 423:
-            raise ErroAPI("O Gestdown está atualizando os dados desta série. Tente de novo em um minuto.")
+            raise ErroAPI(t("O Gestdown está atualizando os dados desta série. Tente de novo em um minuto.",
+                              "Gestdown is refreshing the data of this series. Try again in a minute."))
         if status == 429:
-            raise ErroAPI("O Gestdown pediu para ir mais devagar. Aguarde um instante e tente de novo.")
+            raise ErroAPI(t("O Gestdown pediu para ir mais devagar. Aguarde um instante e tente de novo.",
+                              "Gestdown asked to slow down. Wait a moment and try again."))
         if status >= 500:
-            raise ErroAPI(f"O Gestdown está fora do ar (HTTP {status}).")
+            raise ErroAPI(t(f"O Gestdown está fora do ar (HTTP {status}).", f"Gestdown is down (HTTP {status})."))
         return status, dados
 
     def testar(self):
         status, dados = self._get("/shows/search/" + urllib.parse.quote("breaking bad"))
         if status != 200 or not _json(dados).get("shows"):
-            raise ErroAPI(f"O Gestdown respondeu de forma inesperada (HTTP {status}).")
-        return "Serviço respondendo. Não precisa de conta."
+            raise ErroAPI(t(f"O Gestdown respondeu de forma inesperada (HTTP {status}).",
+                              f"Gestdown gave an unexpected answer (HTTP {status})."))
+        return t("Serviço respondendo. Não precisa de conta.", "The service is up. No account needed.")
 
     def _achar_serie(self, info, obra):
         consulta = info["query"]
@@ -1002,12 +1074,14 @@ class Gestdown:
 
     def obter(self, ref, video, info):
         if not str(ref).startswith("/subtitles/download/"):
-            raise ErroAPI("Gestdown: endereço de download inválido.")
+            raise ErroAPI(t("Gestdown: endereço de download inválido.", "Gestdown: invalid download address."))
         status, dados = self._get(ref)
         if status == 404:
-            raise ErroAPI("O Gestdown não encontrou mais esta legenda. Busque de novo.")
+            raise ErroAPI(t("O Gestdown não encontrou mais esta legenda. Busque de novo.",
+                              "Gestdown no longer has this subtitle. Search again."))
         if status >= 400 or not dados:
-            raise ErroAPI(f"O Gestdown recusou o download (HTTP {status}).")
+            raise ErroAPI(t(f"O Gestdown recusou o download (HTTP {status}).",
+                              f"Gestdown refused the download (HTTP {status})."))
         conteudo, ext = desempacotar(dados, video, info, "Gestdown")
         return conteudo, ext or ".srt", {}
 

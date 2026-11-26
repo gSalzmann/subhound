@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="escuro">
+<html lang="en" data-theme="escuro">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -396,23 +396,23 @@ main:not(.so-heroi) #heroi { display: none; }
     <button class="pasta-chip vazia" id="btnPasta" title="Escolher a pasta dos vídeos">
       <i data-ic="pasta"></i><span id="txtPasta">Escolher pasta…</span><i class="seta" data-ic="seta"></i>
     </button>
-    <button class="alternar" id="btnSub" aria-pressed="true" title="Procurar vídeos também dentro das subpastas">
-      <i data-ic="camadas"></i>Subpastas
+    <button class="alternar" id="btnSub" aria-pressed="true" title="Procurar vídeos também dentro das subpastas" data-en-title="Also look for videos inside subfolders">
+      <i data-ic="camadas"></i><span data-en="Subfolders">Subpastas</span>
     </button>
     <div class="espaco"></div>
     <div class="cota" id="cota" hidden></div>
-    <label class="seletor" title="Idioma das legendas">
+    <label class="seletor" title="Idioma das legendas" data-en-title="Subtitle language">
       <i data-ic="globo"></i><select id="selIdioma"></select><i class="seta" data-ic="seta"></i>
     </label>
-    <button class="btn-icone" id="btnTema" title="Alternar tema claro/escuro"></button>
-    <button class="btn-icone" id="btnConfig" title="Configurações"><i data-ic="engrenagem"></i></button>
+    <button class="btn-icone" id="btnTema" title="Alternar tema claro/escuro" data-en-title="Switch between light and dark theme"></button>
+    <button class="btn-icone" id="btnConfig" title="Configurações" data-en-title="Settings"><i data-ic="engrenagem"></i></button>
   </header>
 
   <main id="principal" class="so-heroi">
     <div id="heroi"></div>
     <aside class="painel">
       <div class="lista-topo">
-        <div class="campo-busca"><i data-ic="lupa"></i><input id="filtroTexto" placeholder="Filtrar vídeos" spellcheck="false"></div>
+        <div class="campo-busca"><i data-ic="lupa"></i><input id="filtroTexto" placeholder="Filtrar vídeos" data-en-ph="Filter videos" spellcheck="false"></div>
         <div class="abas" id="abas" role="tablist"></div>
       </div>
       <ul class="videos" id="videos"></ul>
@@ -468,30 +468,51 @@ document.querySelectorAll('[data-ic]').forEach(el => {
   else el.innerHTML = ic(el.dataset.ic);
 });
 
+/* ───────────── Idioma da interface ───────────── */
+// Português se o Windows estiver em português, inglês nos demais idiomas. Quem decide é o
+// Python (estado().lingua); cada texto da tela é escrito nas duas línguas com t(pt, en).
+let LINGUA = 'en';
+const t = (pt, en) => LINGUA === 'en' ? en : pt;
+// Textos fixos do HTML: ficam em português na página e levam a tradução em data-en*.
+function traduzirPagina() {
+  document.documentElement.lang = LINGUA === 'en' ? 'en' : 'pt-BR';
+  if (LINGUA !== 'en') return;
+  document.querySelectorAll('[data-en]').forEach(el => { el.textContent = el.dataset.en; });
+  document.querySelectorAll('[data-en-title]').forEach(el => { el.title = el.dataset.enTitle; });
+  document.querySelectorAll('[data-en-ph]').forEach(el => { el.placeholder = el.dataset.enPh; });
+}
+
 /* ───────────── Dados fixos ───────────── */
-const IDIOMAS = [['pt-br', 'Português (Brasil)'], ['pt-pt', 'Português (Portugal)'], ['en', 'Inglês'], ['es', 'Espanhol'],
-  ['fr', 'Francês'], ['it', 'Italiano'], ['de', 'Alemão'], ['ja', 'Japonês'], ['pt-br,en', 'Português + Inglês']];
+// Onde há dois textos seguidos, o primeiro é o português e o segundo o inglês.
+const IDIOMAS = [['pt-br', 'Português (Brasil)', 'Portuguese (Brazil)'], ['pt-pt', 'Português (Portugal)', 'Portuguese (Portugal)'],
+  ['en', 'Inglês', 'English'], ['es', 'Espanhol', 'Spanish'], ['fr', 'Francês', 'French'], ['it', 'Italiano', 'Italian'],
+  ['de', 'Alemão', 'German'], ['ja', 'Japonês', 'Japanese'], ['pt-br,en', 'Português + Inglês', 'Portuguese + English']];
 const PROVEDORES = {
   opensubtitles: { nome: 'OpenSubtitles', sigla: 'OS', cor: '#86EFAC',
-    desc: 'O maior acervo. É o único que reconhece o arquivo exato do vídeo.' },
+    desc: ['O maior acervo. É o único que reconhece o arquivo exato do vídeo.',
+      'The largest catalog. The only one that recognizes the exact video file.'] },
   subdl: { nome: 'SubDL', sigla: 'SD', cor: '#FACC15',
-    desc: 'Acervo grande, enviado pela comunidade. As legendas vêm compactadas e o programa extrai a certa.' },
+    desc: ['Acervo grande, enviado pela comunidade. As legendas vêm compactadas e o programa extrai a certa.',
+      'A large catalog uploaded by the community. Subtitles come zipped and the program extracts the right one.'] },
   subsource: { nome: 'SubSource', sigla: 'SS', cor: '#2DD4BF',
-    desc: 'Filmes e séries em vários idiomas, com acervo grande enviado pela comunidade.' },
+    desc: ['Filmes e séries em vários idiomas, com acervo grande enviado pela comunidade.',
+      'Movies and series in many languages, with a large catalog uploaded by the community.'] },
   legendasnet: { nome: 'Legendas.net', sigla: 'LN', cor: '#2563EB',
-    desc: 'Site brasileiro, só com legendas em português. A conta gratuita permite 15 downloads por dia.' },
+    desc: ['Site brasileiro, só com legendas em português. A conta gratuita permite 15 downloads por dia.',
+      'A Brazilian site with Portuguese subtitles only. The free account allows 15 downloads per day.'] },
   gestdown: { nome: 'Gestdown', sigla: 'GD', cor: '#7DD3FC',
-    desc: 'Acervo do Addic7ed. Só tem legendas de séries e não precisa de conta.' },
+    desc: ['Acervo do Addic7ed. Só tem legendas de séries e não precisa de conta.',
+      'The Addic7ed catalog. It only has subtitles for series and needs no account.'] },
 };
 const DESTAQUES = {
-  ambar: { nome: 'Âmbar', a: '#FFC53D', b: '#FF9F1C', tinta: '#1B1400', claro: '#946200' },
-  coral: { nome: 'Coral', a: '#FF8F6B', b: '#F4623A', tinta: '#2A0B02', claro: '#B8421E' },
-  vermelho: { nome: 'Vermelho', a: '#FF6B6B', b: '#EF4444', tinta: '#2B0606', claro: '#C62828' },
-  rosa: { nome: 'Rosa', a: '#FF7EB6', b: '#F4488F', tinta: '#2B0514', claro: '#B81E63' },
-  roxo: { nome: 'Roxo', a: '#B69CFF', b: '#8B5CF6', tinta: '#16083A', claro: '#6235C9' },
-  azul: { nome: 'Azul', a: '#5AA9FF', b: '#3B82F6', tinta: '#04162E', claro: '#1B5FC0' },
-  turquesa: { nome: 'Turquesa', a: '#4FD8D0', b: '#14B8A6', tinta: '#032320', claro: '#0B7A70' },
-  verde: { nome: 'Verde', a: '#4ADE80', b: '#22C55E', tinta: '#04220F', claro: '#0B7A3B' },
+  ambar: { nome: ['Âmbar', 'Amber'], a: '#FFC53D', b: '#FF9F1C', tinta: '#1B1400', claro: '#946200' },
+  coral: { nome: ['Coral', 'Coral'], a: '#FF8F6B', b: '#F4623A', tinta: '#2A0B02', claro: '#B8421E' },
+  vermelho: { nome: ['Vermelho', 'Red'], a: '#FF6B6B', b: '#EF4444', tinta: '#2B0606', claro: '#C62828' },
+  rosa: { nome: ['Rosa', 'Pink'], a: '#FF7EB6', b: '#F4488F', tinta: '#2B0514', claro: '#B81E63' },
+  roxo: { nome: ['Roxo', 'Purple'], a: '#B69CFF', b: '#8B5CF6', tinta: '#16083A', claro: '#6235C9' },
+  azul: { nome: ['Azul', 'Blue'], a: '#5AA9FF', b: '#3B82F6', tinta: '#04162E', claro: '#1B5FC0' },
+  turquesa: { nome: ['Turquesa', 'Turquoise'], a: '#4FD8D0', b: '#14B8A6', tinta: '#032320', claro: '#0B7A70' },
+  verde: { nome: ['Verde', 'Green'], a: '#4ADE80', b: '#22C55E', tinta: '#04220F', claro: '#0B7A3B' },
 };
 // Opções que a tela de configurações grava (as demais são gravadas na hora em que mudam).
 const CHAVES_CONTA = ['os_ativo', 'api_key', 'usuario', 'senha', 'subdl_ativo', 'subdl_api_key',
@@ -502,24 +523,26 @@ const CHAVES_CFG = [...CHAVES_CONTA, 'idioma', 'subpastas', 'tema', 'destaque', 
 /* ───────────── Utilitários ───────────── */
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const nomeIdioma = c => (IDIOMAS.find(i => i[0] === c) || [c, c])[1];
-const opcoesIdioma = atual => (IDIOMAS.some(i => i[0] === atual) ? IDIOMAS : [...IDIOMAS, [atual, atual]])
-  .map(([c, n]) => `<option value="${esc(c)}"${c === atual ? ' selected' : ''}>${esc(n)}</option>`).join('');
+const nomeIdioma = c => { const i = IDIOMAS.find(i => i[0] === c); return i ? t(i[1], i[2]) : c; };
+const opcoesIdioma = atual => (IDIOMAS.some(i => i[0] === atual) ? IDIOMAS : [...IDIOMAS, [atual, atual, atual]])
+  .map(([c, pt, en]) => `<option value="${esc(c)}"${c === atual ? ' selected' : ''}>${esc(t(pt, en))}</option>`).join('');
 
+// Números com vírgula decimal em português e ponto em inglês.
+const decimal = (n, casas) => t(n.toFixed(casas).replace('.', ','), n.toFixed(casas));
 function numero(n) {
-  if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' mi';
-  if (n >= 1e4) return Math.round(n / 1e3) + ' mil';
-  if (n >= 1e3) return (n / 1e3).toFixed(1).replace('.', ',') + ' mil';
+  if (n >= 1e6) return decimal(n / 1e6, 1) + t(' mi', 'M');
+  if (n >= 1e4) return Math.round(n / 1e3) + t(' mil', 'K');
+  if (n >= 1e3) return decimal(n / 1e3, 1) + t(' mil', 'K');
   return String(n);
 }
 function tamanho(b) {
   if (!b) return '';
-  if (b >= 1073741824) return (b / 1073741824).toFixed(2).replace('.', ',') + ' GB';
+  if (b >= 1073741824) return decimal(b / 1073741824, 2) + ' GB';
   return Math.max(1, Math.round(b / 1048576)) + ' MB';
 }
 function episodio(v) {
   if (v.temporada == null) return '';
-  return `T${String(v.temporada).padStart(2, '0')} · E${String(v.episodio).padStart(2, '0')}`;
+  return `${t('T', 'S')}${String(v.temporada).padStart(2, '0')} · E${String(v.episodio).padStart(2, '0')}`;
 }
 function capa(v) {
   let h = 0;
@@ -536,13 +559,14 @@ async function chamar(nome, ...args) {
   catch (e) { return { ok: false, erro: String(e && e.message || e) }; }
 }
 function explicar(erro) {
-  erro = String(erro || 'Erro desconhecido');
+  erro = String(erro || t('Erro desconhecido', 'Unknown error'));
   // os erros do OpenSubtitles chegam crus ("HTTP 406: ..."); os dos outros provedores já vêm explicados
-  if (/^HTTP 40[13]/.test(erro)) return 'O OpenSubtitles recusou o acesso. Confira sua chave de API. (' + erro + ')';
-  if (/^HTTP 406|allowed \d+ subtitles|quota/i.test(erro)) return 'Você atingiu o limite de downloads de hoje no OpenSubtitles. (' + erro + ')';
+  if (/^HTTP 40[13]/.test(erro)) return t('O OpenSubtitles recusou o acesso. Confira sua chave de API.', 'OpenSubtitles refused access. Check your API key.') + ' (' + erro + ')';
+  if (/^HTTP 406|allowed \d+ subtitles|quota/i.test(erro)) return t('Você atingiu o limite de downloads de hoje no OpenSubtitles.', 'You have reached today’s download limit on OpenSubtitles.') + ' (' + erro + ')';
   return erro;
 }
-const erroDeLimite = erro => /HTTP 406|allowed|quota|limite di/i.test(erro || '');
+// A cota diária do provedor acabou? (as mensagens do núcleo vêm em português ou em inglês)
+const erroDeLimite = erro => /HTTP 406|allowed|quota|limite di|daily download limit/i.test(erro || '');
 
 function avisar(tipo, texto, ms = 5500) {
   const el = document.createElement('div');
@@ -605,8 +629,8 @@ function desenharTopo() {
   const c = S.cfg;
   aplicarAparencia();
   $('#btnPasta').classList.toggle('vazia', !c.pasta);
-  $('#txtPasta').innerHTML = `<bdi>${esc(c.pasta || 'Escolher pasta…')}</bdi>`;
-  $('#btnPasta').title = c.pasta || 'Escolher a pasta dos vídeos';
+  $('#txtPasta').innerHTML = `<bdi>${esc(c.pasta || t('Escolher pasta…', 'Choose folder…'))}</bdi>`;
+  $('#btnPasta').title = c.pasta || t('Escolher a pasta dos vídeos', 'Choose the folder with the videos');
   $('#btnSub').setAttribute('aria-pressed', c.subpastas);
   $('#btnTema').innerHTML = ic(c.tema === 'claro' ? 'lua' : 'sol');
   $('#selIdioma').innerHTML = opcoesIdioma(c.idioma);
@@ -615,8 +639,9 @@ function desenharTopo() {
   if (S.cota) {
     cota.classList.toggle('baixa', S.cota.restantes <= 5);
     const nome = (PROVEDORES[S.cota.provedor] || {}).nome || '';
-    cota.innerHTML = ic('baixar') + `${S.cota.restantes} restantes no ${esc(nome)}`;
-    cota.title = `Downloads que ainda pode fazer hoje no ${nome}` + (S.cota.renova ? '. A cota renova em ' + S.cota.renova : '');
+    cota.innerHTML = ic('baixar') + t(`${S.cota.restantes} restantes no ${esc(nome)}`, `${S.cota.restantes} left on ${esc(nome)}`);
+    cota.title = t(`Downloads que ainda pode fazer hoje no ${nome}`, `Downloads you can still make today on ${nome}`)
+      + (S.cota.renova ? t('. A cota renova em ', '. The quota renews in ') + S.cota.renova : '');
   }
 }
 
@@ -624,39 +649,47 @@ function desenharHeroi() {
   const mostrar = !S.videos.length;
   $('#principal').classList.toggle('so-heroi', mostrar);
   if (!mostrar) return;
-  let titulo = 'Legendas para todos os seus vídeos', texto = 'Escolha a pasta onde estão seus filmes e séries. O Subhound fareja as legendas que combinam com cada arquivo.';
-  let botao = 'Escolher pasta';
-  if (S.lendo) { titulo = 'Lendo a pasta…'; texto = 'Procurando arquivos de vídeo.'; botao = null; }
-  else if (S.pastaErro) { titulo = 'Não deu para abrir a pasta'; texto = S.pastaErro; botao = 'Escolher outra pasta'; }
-  else if (S.cfg.pasta) { titulo = 'Nenhum vídeo nessa pasta'; texto = 'Não encontrei arquivos de vídeo' + (S.cfg.subpastas ? '' : ' (as subpastas estão desligadas)') + '. Tente outra pasta.'; botao = 'Escolher outra pasta'; }
+  let titulo = t('Legendas para todos os seus vídeos', 'Subtitles for all your videos');
+  let texto = t('Escolha a pasta onde estão seus filmes e séries. O Subhound fareja as legendas que combinam com cada arquivo.',
+    'Choose the folder with your movies and series. Subhound sniffs out the subtitles that match each file.');
+  let botao = t('Escolher pasta', 'Choose folder');
+  if (S.lendo) { titulo = t('Lendo a pasta…', 'Reading the folder…'); texto = t('Procurando arquivos de vídeo.', 'Looking for video files.'); botao = null; }
+  else if (S.pastaErro) { titulo = t('Não deu para abrir a pasta', 'Could not open the folder'); texto = S.pastaErro; botao = t('Escolher outra pasta', 'Choose another folder'); }
+  else if (S.cfg.pasta) {
+    titulo = t('Nenhum vídeo nessa pasta', 'No videos in this folder');
+    texto = t('Não encontrei arquivos de vídeo', 'No video files were found')
+      + (S.cfg.subpastas ? '' : t(' (as subpastas estão desligadas)', ' (subfolders are turned off)')) + t('. Tente outra pasta.', '. Try another folder.');
+    botao = t('Escolher outra pasta', 'Choose another folder');
+  }
   $('#heroi').innerHTML = `
     <div class="arte"><div class="tela">${S.lendo ? '<div class="giro" style="font-size:44px"></div>' : MARCA}</div></div>
     <h2>${esc(titulo)}</h2><p>${esc(texto)}</p>
     ${botao ? `<button class="btn primario grande" data-acao="pasta">${ic('pasta')}${botao}</button>` : ''}
-    <div class="passos"><div>${ic('pasta')}Escolha a pasta</div><div>${ic('lupa')}Busque as legendas</div><div>${ic('baixar')}Baixe com um clique</div></div>`;
+    <div class="passos"><div>${ic('pasta')}${t('Escolha a pasta', 'Choose the folder')}</div><div>${ic('lupa')}${t('Busque as legendas', 'Search for subtitles')}</div><div>${ic('baixar')}${t('Baixe com um clique', 'Download with one click')}</div></div>`;
 }
 
 function desenharAbas() {
   const sem = S.videos.filter(v => !v.tem_legenda).length;
-  const abas = [['todos', 'Todos', S.videos.length], ['sem', 'Sem legenda', sem], ['com', 'Com legenda', S.videos.length - sem]];
+  const abas = [['todos', t('Todos', 'All'), S.videos.length], ['sem', t('Sem legenda', 'No subtitle'), sem],
+    ['com', t('Com legenda', 'With subtitle'), S.videos.length - sem]];
   $('#abas').innerHTML = abas.map(([id, nome, n]) =>
     `<button class="aba" role="tab" data-filtro="${id}" aria-selected="${S.filtro === id}">${nome}<i>${n}</i></button>`).join('');
 }
 
 function selos(v) {
   const s = [];
-  if (v.baixada) s.push(`<span class="selo verde">${ic('certo')}Baixada</span>`);
-  else if (v.tem_legenda) s.push(`<span class="selo verde">${ic('certo')}Tem legenda</span>`);
+  if (v.baixada) s.push(`<span class="selo verde">${ic('certo')}${t('Baixada', 'Downloaded')}</span>`);
+  else if (v.tem_legenda) s.push(`<span class="selo verde">${ic('certo')}${t('Tem legenda', 'Has subtitle')}</span>`);
   const buscando = v.estado === 'buscando';
-  if (buscando) s.push(`<span class="selo ambar"><span class="giro"></span>Buscando…</span>`);
-  if (v.estado === 'erro') s.push(`<span class="selo vermelho">${ic('alerta')}Erro na busca</span>`);
+  if (buscando) s.push(`<span class="selo ambar"><span class="giro"></span>${t('Buscando…', 'Searching…')}</span>`);
+  if (v.estado === 'erro') s.push(`<span class="selo vermelho">${ic('alerta')}${t('Erro na busca', 'Search error')}</span>`);
   else if (v.opcoes && (v.opcoes.length || !buscando)) {
-    const n = v.opcoes.length, txt = n === 1 ? '1 opção' : n + ' opções';
-    if (!n) s.push(`<span class="selo vermelho">Nada encontrado</span>`);
-    else if (v.opcoes[0].nivel === 0) s.push(`<span class="selo verde">${ic('alvo')}Exata · ${txt}</span>`);
-    else if (v.opcoes[0].nivel === 1) s.push(`<span class="selo azul">${ic('igual')}Nome igual · ${txt}</span>`);
+    const n = v.opcoes.length, txt = n === 1 ? t('1 opção', '1 option') : n + t(' opções', ' options');
+    if (!n) s.push(`<span class="selo vermelho">${t('Nada encontrado', 'Nothing found')}</span>`);
+    else if (v.opcoes[0].nivel === 0) s.push(`<span class="selo verde">${ic('alvo')}${t('Exata', 'Exact')} · ${txt}</span>`);
+    else if (v.opcoes[0].nivel === 1) s.push(`<span class="selo azul">${ic('igual')}${t('Nome igual', 'Same name')} · ${txt}</span>`);
     else s.push(`<span class="selo ambar">${txt}</span>`);
-  } else if (!buscando && !v.tem_legenda) s.push(`<span class="selo neutro">Sem legenda</span>`);
+  } else if (!buscando && !v.tem_legenda) s.push(`<span class="selo neutro">${t('Sem legenda', 'No subtitle')}</span>`);
   return s.join('');
 }
 
@@ -670,7 +703,7 @@ function desenharLista() {
         <div class="arquivo mono" title="${esc(v.nome)}">${esc(v.nome)}</div>
         <div class="selos">${selos(v)}</div>
       </div>
-    </li>`).join('') : `<div class="lista-vazia">Nenhum vídeo neste filtro.</div>`;
+    </li>`).join('') : `<div class="lista-vazia">${t('Nenhum vídeo neste filtro.', 'No videos in this filter.')}</div>`;
 }
 
 function desenharRodape() {
@@ -678,13 +711,13 @@ function desenharRodape() {
   if (l) {
     el.innerHTML = `<div class="lote">
       <div class="linha"><span class="giro"></span><span class="texto">${esc(l.texto)} ${l.feito}/${l.total}</span>
-        <button class="btn fantasma pequeno" data-acao="cancelar-lote">Cancelar</button></div>
+        <button class="btn fantasma pequeno" data-acao="cancelar-lote">${t('Cancelar', 'Cancel')}</button></div>
       <div class="barra"><div style="width:${l.total ? 100 * l.feito / l.total : 0}%"></div></div></div>`;
     return;
   }
   el.innerHTML = `
-    <button class="btn primario" data-acao="buscar-todos" title="Busca legendas para todos os vídeos da lista ao lado">${ic('lupa')}Buscar para todos</button>
-    <button class="btn suave" data-acao="baixar-todos" title="Baixa a melhor legenda de cada vídeo que ainda não tem">${ic('baixar')}Baixar melhores</button>`;
+    <button class="btn primario" data-acao="buscar-todos" title="${t('Busca legendas para todos os vídeos desta lista', 'Searches subtitles for every video in this list')}">${ic('lupa')}${t('Buscar para todos', 'Search for all')}</button>
+    <button class="btn suave" data-acao="baixar-todos" title="${t('Baixa a melhor legenda de cada vídeo que ainda não tem', 'Downloads the best subtitle for each video that has none')}">${ic('baixar')}${t('Baixar melhores', 'Download best')}</button>`;
 }
 
 function anel(p) {
@@ -695,33 +728,34 @@ function anel(p) {
 }
 
 function linhaOpcao(o, recomendada) {
-  const rotulo = o.nivel === 0 ? 'Feita para este arquivo' : o.nivel === 1 ? 'Nome igual ao do vídeo' : 'Outra versão · semelhança do nome';
+  const rotulo = o.nivel === 0 ? t('Feita para este arquivo', 'Made for this file')
+    : o.nivel === 1 ? t('Nome igual ao do vídeo', 'Same name as the video') : t('Outra versão · semelhança do nome', 'Another release · name similarity');
   const f = [chipProvedor(o.provedor)];
   if (o.downloads != null) f.push(`<span class="ficha" title="Downloads">${ic('baixar')}${numero(o.downloads)}</span>`);
-  if (o.nota > 0) f.push(`<span class="ficha estrela" title="Nota dos usuários">${ic('estrela')}${String(o.nota).replace('.', ',')}</span>`);
-  if (o.confiavel) f.push(`<span class="ficha verde">${ic('escudo')}Enviador confiável</span>`);
-  if (o.automatica) f.push(`<span class="ficha alerta">${ic('raio')}Tradução automática</span>`);
-  if (o.surdos) f.push(`<span class="ficha">${ic('mudo')}Para surdos (SDH)</span>`);
-  if (o.pacote) f.push(`<span class="ficha">${ic('caixa')}Pacote da temporada</span>`);
-  if (o.partes > 1) f.push(`<span class="ficha">${ic('disco')}${o.partes} partes</span>`);
+  if (o.nota > 0) f.push(`<span class="ficha estrela" title="${t('Nota dos usuários', 'User rating')}">${ic('estrela')}${t(String(o.nota).replace('.', ','), String(o.nota))}</span>`);
+  if (o.confiavel) f.push(`<span class="ficha verde">${ic('escudo')}${t('Enviador confiável', 'Trusted uploader')}</span>`);
+  if (o.automatica) f.push(`<span class="ficha alerta">${ic('raio')}${t('Tradução automática', 'Machine translated')}</span>`);
+  if (o.surdos) f.push(`<span class="ficha">${ic('mudo')}${t('Para surdos (SDH)', 'Hearing impaired (SDH)')}</span>`);
+  if (o.pacote) f.push(`<span class="ficha">${ic('caixa')}${t('Pacote da temporada', 'Season pack')}</span>`);
+  if (o.partes > 1) f.push(`<span class="ficha">${ic('disco')}${o.partes} ${t('partes', 'parts')}</span>`);
   if (o.idioma) f.push(`<span class="ficha">${ic('globo')}${esc(o.idioma)}</span>`);
-  if (o.enviado_por || o.data) f.push(`<span class="ficha">${ic('usuario')}${esc(o.enviado_por || 'anônimo')}${o.data ? ' · ' + o.data.slice(0, 4) : ''}</span>`);
+  if (o.enviado_por || o.data) f.push(`<span class="ficha">${ic('usuario')}${esc(o.enviado_por || t('anônimo', 'anonymous'))}${o.data ? ' · ' + o.data.slice(0, 4) : ''}</span>`);
   let botao;
-  if (o.estado === 'baixada') botao = `<button class="btn pequeno feito">${ic('certo')}Baixada</button>`;
-  else if (o.estado === 'baixando') botao = `<button class="btn pequeno suave" disabled><span class="giro"></span>Baixando</button>`;
-  else botao = `<button class="btn pequeno ${recomendada ? 'primario' : 'suave'}" data-acao="baixar" data-id="${esc(o.id)}">${ic('baixar')}Baixar</button>`;
+  if (o.estado === 'baixada') botao = `<button class="btn pequeno feito">${ic('certo')}${t('Baixada', 'Downloaded')}</button>`;
+  else if (o.estado === 'baixando') botao = `<button class="btn pequeno suave" disabled><span class="giro"></span>${t('Baixando', 'Downloading')}</button>`;
+  else botao = `<button class="btn pequeno ${recomendada ? 'primario' : 'suave'}" data-acao="baixar" data-id="${esc(o.id)}">${ic('baixar')}${t('Baixar', 'Download')}</button>`;
   return `<div class="opcao n${o.nivel}">
     ${o.nivel === 2 ? anel(o.similaridade) : `<div class="medalha">${ic(o.nivel === 0 ? 'alvo' : 'igual')}</div>`}
     <div class="txt">
-      <div class="rotulo">${rotulo}${recomendada ? `<span class="rec">${ic('estrela')}Recomendada</span>` : ''}</div>
+      <div class="rotulo">${rotulo}${recomendada ? `<span class="rec">${ic('estrela')}${t('Recomendada', 'Recommended')}</span>` : ''}</div>
       <div class="release">${esc(o.release)}</div>
       <div class="fichas">${f.join('')}</div>
     </div>${botao}</div>`;
 }
 
 function avisosDeFalha(v) {
-  return (v.falhas || []).map(f => `<div class="aviso-prov">${ic('alerta')}<span><b>${esc(f.nome)}</b> não respondeu à busca: ${esc(f.erro)}</span>
-    <button data-acao="config">Configurações</button></div>`).join('');
+  return (v.falhas || []).map(f => `<div class="aviso-prov">${ic('alerta')}<span><b>${esc(f.nome)}</b> ${t('não respondeu à busca:', 'did not answer the search:')} ${esc(f.erro)}</span>
+    <button data-acao="config">${t('Configurações', 'Settings')}</button></div>`).join('');
 }
 
 // Filtros por provedor. Todo provedor consultado aparece, mesmo sem resultados (com 0);
@@ -735,24 +769,28 @@ function chipsDeProvedor(v) {
   if (ids.length < 2) return { html: '', filtro: 'todos' };
   const filtro = ids.includes(S.provFiltro) && !pendentes.includes(S.provFiltro) ? S.provFiltro : 'todos';
   const html = `<div class="filtros-prov">
-    ${v.opcoes.length || !pendentes.length ? `<button class="filtro-prov" data-prov="todos" aria-pressed="${filtro === 'todos'}">Todos <i>${v.opcoes.length}</i></button>` : ''}
+    ${v.opcoes.length || !pendentes.length ? `<button class="filtro-prov" data-prov="todos" aria-pressed="${filtro === 'todos'}">${t('Todos', 'All')} <i>${v.opcoes.length}</i></button>` : ''}
     ${ids.map(id => pendentes.includes(id)
-      ? `<span class="filtro-prov pendente" style="--pc:${PROVEDORES[id].cor}" title="Ainda buscando neste provedor"><span class="giro"></span>${PROVEDORES[id].nome}</span>`
+      ? `<span class="filtro-prov pendente" style="--pc:${PROVEDORES[id].cor}" title="${t('Ainda buscando neste provedor', 'Still searching this provider')}"><span class="giro"></span>${PROVEDORES[id].nome}</span>`
       : `<button class="filtro-prov${contagem[id] ? '' : ' vazio'}" data-prov="${id}" aria-pressed="${filtro === id}" style="--pc:${PROVEDORES[id].cor}">
-          <span class="ponto"></span>${PROVEDORES[id].nome} ${falhou(id) ? '<i class="falha" title="Este provedor deu erro na busca">!</i>' : `<i>${contagem[id] || 0}</i>`}</button>`).join('')}</div>`;
+          <span class="ponto"></span>${PROVEDORES[id].nome} ${falhou(id) ? `<i class="falha" title="${t('Este provedor deu erro na busca', 'This provider failed during the search')}">!</i>` : `<i>${contagem[id] || 0}</i>`}</button>`).join('')}</div>`;
   return { html, filtro };
 }
 
 // O que mostrar quando o provedor escolhido no filtro não tem nenhuma legenda para o vídeo.
 function vazioDoProvedor(v, id) {
   const p = PROVEDORES[id], falha = (v.falhas || []).find(f => f.provedor === id);
-  if (falha) return `<div class="estado curto"><div class="bolha vermelho">${ic('alerta')}</div><h3>O ${p.nome} não respondeu</h3>
-    <p>${esc(falha.erro)}</p><button class="btn suave" data-acao="config">${ic('engrenagem')}Abrir configurações</button></div>`;
-  let motivo = `O ${p.nome} não tem legendas em <b>${esc(nomeIdioma(v.idiomaBusca))}</b> para este vídeo.`;
-  if (v.todas.some(o => o.provedor === id)) motivo = `As legendas do ${p.nome} para este vídeo estão ocultas pelas suas configurações de busca.`;
-  else if (id === 'gestdown' && v.temporada == null) motivo = 'O Gestdown só tem legendas de séries, e este vídeo é um filme.';
-  else if (id === 'legendasnet' && !v.idiomaBusca.split(',').some(i => i.startsWith('pt'))) motivo = 'O Legendas.net só tem legendas em português.';
-  return `<div class="estado curto"><div class="bolha">${ic('lupa')}</div><h3>Nada encontrado no ${p.nome}</h3><p>${motivo}</p></div>`;
+  if (falha) return `<div class="estado curto"><div class="bolha vermelho">${ic('alerta')}</div><h3>${t(`O ${p.nome} não respondeu`, `${p.nome} did not answer`)}</h3>
+    <p>${esc(falha.erro)}</p><button class="btn suave" data-acao="config">${ic('engrenagem')}${t('Abrir configurações', 'Open settings')}</button></div>`;
+  const lingua = `<b>${esc(nomeIdioma(v.idiomaBusca))}</b>`;
+  let motivo = t(`O ${p.nome} não tem legendas em ${lingua} para este vídeo.`, `${p.nome} has no subtitles in ${lingua} for this video.`);
+  if (v.todas.some(o => o.provedor === id)) motivo = t(`As legendas do ${p.nome} para este vídeo estão ocultas pelas suas configurações de busca.`,
+    `The ${p.nome} subtitles for this video are hidden by your search settings.`);
+  else if (id === 'gestdown' && v.temporada == null) motivo = t('O Gestdown só tem legendas de séries, e este vídeo é um filme.',
+    'Gestdown only has subtitles for series, and this video is a movie.');
+  else if (id === 'legendasnet' && !v.idiomaBusca.split(',').some(i => i.startsWith('pt'))) motivo = t('O Legendas.net só tem legendas em português.',
+    'Legendas.net only has subtitles in Portuguese.');
+  return `<div class="estado curto"><div class="bolha">${ic('lupa')}</div><h3>${t(`Nada encontrado no ${p.nome}`, `Nothing found on ${p.nome}`)}</h3><p>${motivo}</p></div>`;
 }
 
 function listaDeOpcoes(v) {
@@ -760,17 +798,20 @@ function listaDeOpcoes(v) {
   const { html: chips, filtro } = chipsDeProvedor(v);
   const mostradas = filtro === 'todos' ? v.opcoes : v.opcoes.filter(o => o.provedor === filtro);
   const ocultas = v.todas.length - n;
-  const titulo = buscando ? (n === 1 ? '1 legenda até agora' : n + ' legendas até agora')
-    : n === 0 ? 'Nenhuma legenda encontrada' : n === 1 ? '1 legenda encontrada' : n + ' legendas encontradas';
+  const lingua = esc(nomeIdioma(v.idiomaBusca));
+  const titulo = buscando ? (n === 1 ? t('1 legenda até agora', '1 subtitle so far') : n + t(' legendas até agora', ' subtitles so far'))
+    : n === 0 ? t('Nenhuma legenda encontrada', 'No subtitles found')
+    : n === 1 ? t('1 legenda encontrada', '1 subtitle found') : n + t(' legendas encontradas', ' subtitles found');
   let lista;
   if (mostradas.length) lista = mostradas.map(o => linhaOpcao(o, o === v.opcoes[0])).join('')
-    + (ocultas ? `<div class="ocultas">${ocultas} legenda(s) oculta(s) pelas suas configurações de busca.</div>` : '');
+    + (ocultas ? `<div class="ocultas">${t(`${ocultas} legenda(s) oculta(s) pelas suas configurações de busca.`, `${ocultas} subtitle(s) hidden by your search settings.`)}</div>` : '');
   else if (filtro !== 'todos') lista = vazioDoProvedor(v, filtro);
-  else lista = `<div class="estado curto"><div class="bolha">${ic('lupa')}</div><h3>Nenhuma legenda encontrada</h3>
-    <p>${ocultas ? `As ${ocultas} legenda(s) encontrada(s) estão ocultas pelas suas configurações de busca.`
-      : `Nenhum provedor tem legendas em <b>${esc(nomeIdioma(v.idiomaBusca))}</b> para este vídeo. Tente outro idioma no seletor acima.`}</p></div>`;
-  return `<div class="corpo-titulo"><h2>${titulo}<small>em ${esc(nomeIdioma(v.idiomaBusca))}</small></h2>
-      ${buscando ? '' : `<button class="btn fantasma pequeno" data-acao="buscar">${ic('atualizar')}Atualizar</button>`}</div>
+  else lista = `<div class="estado curto"><div class="bolha">${ic('lupa')}</div><h3>${t('Nenhuma legenda encontrada', 'No subtitles found')}</h3>
+    <p>${ocultas ? t(`As ${ocultas} legenda(s) encontrada(s) estão ocultas pelas suas configurações de busca.`, `The ${ocultas} subtitle(s) found are hidden by your search settings.`)
+      : t(`Nenhum provedor tem legendas em <b>${lingua}</b> para este vídeo. Tente outro idioma no seletor acima.`,
+        `No provider has subtitles in <b>${lingua}</b> for this video. Try another language in the selector above.`)}</p></div>`;
+  return `<div class="corpo-titulo"><h2>${titulo}<small>${t('em', 'in')} ${lingua}</small></h2>
+      ${buscando ? '' : `<button class="btn fantasma pequeno" data-acao="buscar">${ic('atualizar')}${t('Atualizar', 'Refresh')}</button>`}</div>
     ${chips}${filtro === 'todos' ? avisosDeFalha(v) : ''}${lista}`;
 }
 
@@ -778,21 +819,22 @@ function desenharDetalhe() {
   const el = $('#detalhe'), v = selecionado();
   if (!v) {
     el.dataset.i = '';
-    el.innerHTML = `<div class="estado"><div class="bolha">${ic('filme')}</div><h3>Selecione um vídeo</h3><p>Escolha um vídeo na lista para ver as legendas disponíveis.</p></div>`;
+    el.innerHTML = `<div class="estado"><div class="bolha">${ic('filme')}</div><h3>${t('Selecione um vídeo', 'Select a video')}</h3><p>${t('Escolha um vídeo na lista para ver as legendas disponíveis.', 'Pick a video from the list to see the available subtitles.')}</p></div>`;
     return;
   }
   const rolagem = el.dataset.i === String(v.i) && $('.corpo', el) ? $('.corpo', el).scrollTop : 0;
   const meta = [v.ano, episodio(v), tamanho(v.tamanho)].filter(Boolean).map(m => `<span class="selo">${esc(m)}</span>`).join('');
   let corpo;
   if (v.estado === 'buscando' && !v.opcoes.length) {
-    corpo = `<div class="corpo-titulo"><h2>Buscando legendas…</h2></div>${chipsDeProvedor(v).html}${avisosDeFalha(v)}` + '<div class="esqueleto"></div>'.repeat(5);
+    corpo = `<div class="corpo-titulo"><h2>${t('Buscando legendas…', 'Searching for subtitles…')}</h2></div>${chipsDeProvedor(v).html}${avisosDeFalha(v)}` + '<div class="esqueleto"></div>'.repeat(5);
   } else if (v.estado === 'erro') {
-    corpo = `<div class="estado"><div class="bolha vermelho">${ic('alerta')}</div><h3>A busca falhou</h3><p>${esc(explicar(v.erro))}</p>
-      <button class="btn suave" data-acao="buscar">${ic('atualizar')}Tentar de novo</button></div>`;
+    corpo = `<div class="estado"><div class="bolha vermelho">${ic('alerta')}</div><h3>${t('A busca falhou', 'The search failed')}</h3><p>${esc(explicar(v.erro))}</p>
+      <button class="btn suave" data-acao="buscar">${ic('atualizar')}${t('Tentar de novo', 'Try again')}</button></div>`;
   } else if (!v.opcoes) {
-    corpo = `<div class="estado"><div class="bolha">${ic('lupa')}</div><h3>Pronto para buscar</h3>
-      <p>Vou procurar legendas em <b>${esc(nomeIdioma(S.cfg.idioma))}</b> e destacar as que combinam exatamente com este arquivo.</p>
-      <button class="btn primario grande" data-acao="buscar">${ic('lupa')}Buscar legendas</button></div>`;
+    corpo = `<div class="estado"><div class="bolha">${ic('lupa')}</div><h3>${t('Pronto para buscar', 'Ready to search')}</h3>
+      <p>${t(`Vou procurar legendas em <b>${esc(nomeIdioma(S.cfg.idioma))}</b> e destacar as que combinam exatamente com este arquivo.`,
+        `I will look for subtitles in <b>${esc(nomeIdioma(S.cfg.idioma))}</b> and highlight the ones that match this file exactly.`)}</p>
+      <button class="btn primario grande" data-acao="buscar">${ic('lupa')}${t('Buscar legendas', 'Search subtitles')}</button></div>`;
   } else {
     corpo = listaDeOpcoes(v);
   }
@@ -805,7 +847,7 @@ function desenharDetalhe() {
         <h1>${esc(v.obra || v.titulo)}</h1>
         <div class="meta">${meta}${selos(v)}</div>
         <div class="nome-arquivo"><span class="mono" title="${esc(v.nome)}">${esc((v.pasta ? v.pasta + '\\' : '') + v.nome)}</span>
-          <button class="btn-icone" data-acao="explorer" title="Mostrar o arquivo na pasta">${ic('abrir')}</button></div>
+          <button class="btn-icone" data-acao="explorer" title="${t('Mostrar o arquivo na pasta', 'Show the file in its folder')}">${ic('abrir')}</button></div>
       </div>
     </div>
     <div class="corpo">${corpo}</div>`;
@@ -834,7 +876,7 @@ async function carregarPasta(pasta) {
   if (S.filtro !== 'todos' && !visiveis().length) S.filtro = 'todos';
   S.sel = visiveis()[0]?.i ?? null;
   desenharTudo();
-  if (r.cortou) avisar('info', `A pasta tem muitos vídeos; mostrando os primeiros ${r.videos.length}.`);
+  if (r.cortou) avisar('info', t(`A pasta tem muitos vídeos; mostrando os primeiros ${r.videos.length}.`, `The folder has too many videos; showing the first ${r.videos.length}.`));
 }
 
 // Busca progressiva: o OpenSubtitles vai primeiro (identifica a obra para os outros) e os demais
@@ -849,7 +891,7 @@ async function buscarVideo(v, silencioso) {
   const ids = await provedoresAtivos();
   if (!vigente()) return { ok: false, erro: 'cancelada' };
   if (!ids.length) {
-    const erro = 'Nenhum provedor de legendas está ativo. Ative um nas configurações.';
+    const erro = t('Nenhum provedor de legendas está ativo. Ative um nas configurações.', 'No subtitle provider is active. Turn one on in the settings.');
     Object.assign(v, { estado: 'erro', erro, opcoes: null, todas: null });
     atualizar(v);
     abrirConfig('provedores', erro);
@@ -895,7 +937,7 @@ async function baixarOpcao(v, o, silencioso) {
     if (v.i === S.sel) S.manter = v.i;
     if (r.restantes != null) { S.cota = { provedor: r.provedor, restantes: r.restantes, renova: r.renova }; desenharTopo(); }
     if (r.aviso) avisar('info', r.aviso);
-    if (!silencioso) avisar('ok', `Legenda salva ao lado do vídeo: ${r.arquivo}`);
+    if (!silencioso) avisar('ok', t(`Legenda salva ao lado do vídeo: ${r.arquivo}`, `Subtitle saved next to the video: ${r.arquivo}`));
   } else {
     o.estado = null;
     if (r.sem_chave) abrirConfig('provedores', r.erro);
@@ -908,8 +950,8 @@ async function baixarOpcao(v, o, silencioso) {
 async function buscarTodos() {
   if (S.lote) return;
   const alvos = visiveis().filter(v => !(v.opcoes && v.idiomaBusca === S.cfg.idioma));
-  if (!alvos.length) { avisar('info', 'Todos os vídeos desta lista já foram buscados.'); return; }
-  const lote = S.lote = { texto: 'Buscando legendas', feito: 0, total: alvos.length, cancelar: false };
+  if (!alvos.length) { avisar('info', t('Todos os vídeos desta lista já foram buscados.', 'Every video in this list has already been searched.')); return; }
+  const lote = S.lote = { texto: t('Buscando legendas', 'Searching subtitles'), feito: 0, total: alvos.length, cancelar: false };
   desenharRodape();
   let erros = 0;
   const falhas = {};
@@ -929,25 +971,33 @@ async function buscarTodos() {
   const feitos = alvos.filter(v => v.opcoes);
   const boas = feitos.filter(v => v.opcoes.length && v.opcoes[0].nivel < 2).length;
   const nada = feitos.filter(v => !v.opcoes.length).length;
-  avisar(erros ? 'info' : 'ok', `Busca concluída: ${boas} com legenda exata ou de nome igual, ${feitos.length - boas - nada} só com semelhantes, ${nada} sem resultado` + (erros ? `, ${erros} com erro.` : '.'));
-  for (const nome in falhas) avisar('erro', `${nome} falhou durante a busca: ${falhas[nome]}`, 9000);
+  const parecidas = feitos.length - boas - nada;
+  avisar(erros ? 'info' : 'ok', t(`Busca concluída: ${boas} com legenda exata ou de nome igual, ${parecidas} só com semelhantes, ${nada} sem resultado`,
+    `Search finished: ${boas} with an exact or same-name subtitle, ${parecidas} with similar ones only, ${nada} with no results`)
+    + (erros ? t(`, ${erros} com erro.`, `, ${erros} with errors.`) : '.'));
+  for (const nome in falhas) avisar('erro', t(`${nome} falhou durante a busca: ${falhas[nome]}`, `${nome} failed during the search: ${falhas[nome]}`), 9000);
 }
 
 function baixarTodos() {
   if (S.lote) return;
   const alvos = S.videos.filter(v => v.opcoes && v.opcoes.length && !v.tem_legenda);
-  if (!alvos.length) { avisar('info', 'Nada para baixar ainda. Use “Buscar para todos” primeiro; vídeos que já têm legenda são ignorados.'); return; }
+  if (!alvos.length) {
+    avisar('info', t('Nada para baixar ainda. Use “Buscar para todos” primeiro; vídeos que já têm legenda são ignorados.',
+      'Nothing to download yet. Use “Search for all” first; videos that already have a subtitle are skipped.'));
+    return;
+  }
   const exatos = alvos.filter(v => v.opcoes[0].nivel < 2);
   abrirModal(`
-    <h2>${ic('baixar')}Baixar as melhores legendas</h2>
-    <p>${alvos.length} vídeo(s) sem legenda têm opções. Cada download conta na cota diária do provedor.</p>
+    <h2>${ic('baixar')}${t('Baixar as melhores legendas', 'Download the best subtitles')}</h2>
+    <p>${t(`${alvos.length} vídeo(s) sem legenda têm opções. Cada download conta na cota diária do provedor.`,
+      `${alvos.length} video(s) without a subtitle have options. Each download counts toward the provider’s daily quota.`)}</p>
     <button class="escolha n0" data-lote="exatos" ${exatos.length ? '' : 'disabled'}>
-      <div class="medalha">${ic('alvo')}</div><div><b>Somente as certeiras · ${exatos.length} vídeo(s)</b>
-      <span>Baixa só quando a legenda é exata ou tem o mesmo nome do vídeo.</span></div></button>
+      <div class="medalha">${ic('alvo')}</div><div><b>${t('Somente as certeiras', 'Sure matches only')} · ${exatos.length} ${t('vídeo(s)', 'video(s)')}</b>
+      <span>${t('Baixa só quando a legenda é exata ou tem o mesmo nome do vídeo.', 'Downloads only when the subtitle is exact or has the same name as the video.')}</span></div></button>
     <button class="escolha" data-lote="todos">
-      <div class="medalha">${ic('baixar')}</div><div><b>A melhor disponível · ${alvos.length} vídeo(s)</b>
-      <span>Inclui legendas apenas semelhantes, que podem ficar fora de sincronia.</span></div></button>
-    <div class="modal-acoes"><button class="btn fantasma" data-fechar>Cancelar</button></div>`,
+      <div class="medalha">${ic('baixar')}</div><div><b>${t('A melhor disponível', 'Best available')} · ${alvos.length} ${t('vídeo(s)', 'video(s)')}</b>
+      <span>${t('Inclui legendas apenas semelhantes, que podem ficar fora de sincronia.', 'Includes subtitles that are only similar, which may be out of sync.')}</span></div></button>
+    <div class="modal-acoes"><button class="btn fantasma" data-fechar>${t('Cancelar', 'Cancel')}</button></div>`,
     m => m.addEventListener('click', e => {
       const b = e.target.closest('[data-lote]');
       if (b) { fecharModal(); executarDownloads(b.dataset.lote === 'exatos' ? exatos : alvos); }
@@ -955,7 +1005,7 @@ function baixarTodos() {
 }
 
 async function executarDownloads(alvos) {
-  const lote = S.lote = { texto: 'Baixando legendas', feito: 0, total: alvos.length, cancelar: false };
+  const lote = S.lote = { texto: t('Baixando legendas', 'Downloading subtitles'), feito: 0, total: alvos.length, cancelar: false };
   desenharRodape();
   let ok = 0, falhas = 0;
   const esgotados = new Set();          // provedores que já avisaram que a cota acabou
@@ -979,7 +1029,7 @@ async function executarDownloads(alvos) {
   }
   if (S.lote !== lote) return;
   S.lote = null; desenharRodape();
-  avisar(falhas ? 'info' : 'ok', `${ok} legenda(s) baixada(s)` + (falhas ? `, ${falhas} não baixada(s).` : '.'));
+  avisar(falhas ? 'info' : 'ok', t(`${ok} legenda(s) baixada(s)`, `${ok} subtitle(s) downloaded`) + (falhas ? t(`, ${falhas} não baixada(s).`, `, ${falhas} not downloaded.`) : '.'));
 }
 
 /* ───────────── Janelas ───────────── */
@@ -992,7 +1042,8 @@ function abrirModal(html, aoMontar) {
 function fecharModal() { $('#fundo-modal').hidden = true; $('#fundo-modal').innerHTML = ''; }
 
 /* ───────────── Configurações ───────────── */
-const SECOES = [['provedores', 'nuvem', 'Provedores'], ['busca', 'lupa', 'Busca'], ['download', 'baixar', 'Download'], ['aparencia', 'paleta', 'Aparência']];
+const SECOES = [['provedores', 'nuvem', ['Provedores', 'Providers']], ['busca', 'lupa', ['Busca', 'Search']],
+  ['download', 'baixar', ['Download', 'Download']], ['aparencia', 'paleta', ['Aparência', 'Appearance']]];
 
 function abrirConfig(secao = 'provedores', alerta = '') {
   const F = { ...S.cfg };             // cópia de trabalho: só vale depois de "Salvar"
@@ -1003,59 +1054,65 @@ function abrirConfig(secao = 'provedores', alerta = '') {
     `<div class="ajuste"><div class="rot"><b>${titulo}</b><span>${texto}</span></div>${controle}</div>`;
   const segmento = (k, pares) => `<div class="segmento">${pares.map(([v, nome]) =>
     `<button data-seg="${k}" data-v="${v}" aria-pressed="${String(F[k]) === String(v)}">${nome}</button>`).join('')}</div>`;
-  const campo = (k, rotulo, icone, senha, opcional) => `<div class="campo"><label>${rotulo}${opcional ? ' <small>(opcional)</small>' : ''}</label>
+  const campo = (k, rotulo, icone, senha, opcional) => `<div class="campo"><label>${rotulo}${opcional ? ` <small>${t('(opcional)', '(optional)')}</small>` : ''}</label>
     <div class="entrada">${ic(icone)}<input data-campo="${k}" type="${senha ? 'password' : 'text'}" value="${esc(F[k])}" spellcheck="false" autocomplete="off">
-    ${senha ? `<button class="btn-icone olho" data-olho title="Mostrar ou ocultar">${ic('olho')}</button>` : ''}</div></div>`;
+    ${senha ? `<button class="btn-icone olho" data-olho title="${t('Mostrar ou ocultar', 'Show or hide')}">${ic('olho')}</button>` : ''}</div></div>`;
 
   function cartao(id, ativo, campos, link, textoLink) {
-    const p = PROVEDORES[id], t = testes[id];
-    const estado = !t ? '' : t.estado === 'testando' ? `<span class="giro"></span>Testando…`
-      : ic(t.estado === 'ok' ? 'certo' : 'alerta') + esc(t.texto);
+    const p = PROVEDORES[id], teste = testes[id];
+    const estado = !teste ? '' : teste.estado === 'testando' ? `<span class="giro"></span>${t('Testando…', 'Testing…')}`
+      : ic(teste.estado === 'ok' ? 'certo' : 'alerta') + esc(teste.texto);
     return `<div class="prov-card${F[ativo] ? '' : ' desligado'}" style="--pc:${p.cor}">
       <div class="cab"><div class="sigla">${p.sigla}</div>
-        <div class="rot"><b>${p.nome}</b><span>${p.desc}</span></div>${liga(ativo)}</div>
+        <div class="rot"><b>${p.nome}</b><span>${t(...p.desc)}</span></div>${liga(ativo)}</div>
       <div class="dentro">${campos}
         <div class="prov-acoes">
-          <button class="btn suave pequeno" data-testar="${id}">${ic('raio')}Testar conexão</button>
-          <span class="teste ${t ? t.estado : ''}">${estado}</span>
+          <button class="btn suave pequeno" data-testar="${id}">${ic('raio')}${t('Testar conexão', 'Test connection')}</button>
+          <span class="teste ${teste ? teste.estado : ''}">${estado}</span>
           ${link ? `<button class="btn fantasma pequeno" data-link="${link}">${ic('abrir')}${textoLink}</button>` : ''}
         </div></div></div>`;
   }
 
   const corpos = {
-    provedores: () => `<h3>Provedores de legendas</h3>
-      <p>A busca consulta todos os provedores ligados e junta os resultados numa lista só.</p>
+    provedores: () => `<h3>${t('Provedores de legendas', 'Subtitle providers')}</h3>
+      <p>${t('A busca consulta todos os provedores ligados e junta os resultados numa lista só.',
+        'A search queries every provider that is switched on and merges the results into one list.')}</p>
       ${alerta ? `<div class="alerta-cfg">${esc(alerta)}</div>` : ''}
       ${cartao('opensubtitles', 'os_ativo',
-        campo('api_key', 'Chave de API', 'chave', true) +
-        `<div class="duas">${campo('usuario', 'Usuário', 'usuario', false, true)}${campo('senha', 'Senha', 'cadeado', true, true)}</div>`,
-        'https://www.opensubtitles.com/pt-BR/consumers', 'Gerar chave')}
-      ${cartao('subdl', 'subdl_ativo', campo('subdl_api_key', 'Chave de API', 'chave', true),
-        'https://subdl.com/panel/api', 'Ver minha chave')}
-      ${cartao('subsource', 'subsource_ativo', campo('subsource_api_key', 'Chave de API', 'chave', true),
-        'https://subsource.net/api-docs', 'Como obter a chave')}
+        campo('api_key', t('Chave de API', 'API key'), 'chave', true) +
+        `<div class="duas">${campo('usuario', t('Usuário', 'User'), 'usuario', false, true)}${campo('senha', t('Senha', 'Password'), 'cadeado', true, true)}</div>`,
+        t('https://www.opensubtitles.com/pt-BR/consumers', 'https://www.opensubtitles.com/en/consumers'), t('Gerar chave', 'Create a key'))}
+      ${cartao('subdl', 'subdl_ativo', campo('subdl_api_key', t('Chave de API', 'API key'), 'chave', true),
+        'https://subdl.com/panel/api', t('Ver minha chave', 'See my key'))}
+      ${cartao('subsource', 'subsource_ativo', campo('subsource_api_key', t('Chave de API', 'API key'), 'chave', true),
+        'https://subsource.net/api-docs', t('Como obter a chave', 'How to get a key'))}
       ${cartao('legendasnet', 'legendasnet_ativo',
-        `<div class="duas">${campo('legendasnet_email', 'E-mail', 'email')}${campo('legendasnet_senha', 'Senha', 'cadeado', true)}</div>`,
-        'https://legendas.net/signup', 'Criar conta')}
+        `<div class="duas">${campo('legendasnet_email', 'E-mail', 'email')}${campo('legendasnet_senha', t('Senha', 'Password'), 'cadeado', true)}</div>`,
+        'https://legendas.net/signup', t('Criar conta', 'Create account'))}
       ${cartao('gestdown', 'gestdown_ativo', '')}
-      <div class="nota">Chaves e senhas ficam salvas sem criptografia em ${esc(S.cfg.arquivo_config)}</div>`,
-    busca: () => `<h3>Busca</h3><p>O que procurar e o que mostrar nos resultados.</p>
-      ${ajuste('Idioma das legendas', 'Também pode ser trocado no topo da janela.',
+      <div class="nota">${t('Chaves e senhas ficam salvas sem criptografia em', 'Keys and passwords are saved unencrypted in')} ${esc(S.cfg.arquivo_config)}</div>`,
+    busca: () => `<h3>${t('Busca', 'Search')}</h3><p>${t('O que procurar e o que mostrar nos resultados.', 'What to look for and what to show in the results.')}</p>
+      ${ajuste(t('Idioma das legendas', 'Subtitle language'), t('Também pode ser trocado no topo da janela.', 'It can also be changed at the top of the window.'),
         `<label class="seletor">${ic('globo')}<select data-sel="idioma">${opcoesIdioma(F.idioma)}</select>${ic('seta').replace('class="ic"', 'class="ic seta"')}</label>`)}
-      ${ajuste('Incluir subpastas', 'Procura vídeos também nas pastas dentro da pasta escolhida.', liga('subpastas'))}
-      ${ajuste('Ocultar traduções automáticas', 'Esconde legendas traduzidas por máquina, que costumam ter mais erros.', liga('ocultar_automaticas'))}
-      ${ajuste('Ocultar legendas para surdos (SDH)', 'Esconde as que descrevem sons, como [música] e [porta bate].', liga('ocultar_surdos'))}`,
-    download: () => `<h3>Download</h3><p>Como as legendas são salvas ao lado dos vídeos.</p>
-      ${ajuste('Nome do arquivo', 'Com o idioma no nome, Plex, Jellyfin e Kodi identificam a língua da legenda.',
-        segmento('idioma_no_nome', [[false, 'Filme.srt'], [true, 'Filme.pt-BR.srt']]))}
-      ${ajuste('Se o vídeo já tiver legenda', 'Manter as duas salva a nova com outro nome, sem apagar a antiga.',
-        segmento('substituir', [[false, 'Manter as duas'], [true, 'Substituir']]))}`,
-    aparencia: () => `<h3>Aparência</h3><p>Cores e imagens da janela.</p>
-      ${ajuste('Tema', 'Escuro ou claro.', segmento('tema', [['escuro', 'Escuro'], ['claro', 'Claro']]))}
-      ${ajuste('Cor de destaque', 'Usada nos botões principais e nos itens selecionados.',
+      ${ajuste(t('Incluir subpastas', 'Include subfolders'),
+        t('Procura vídeos também nas pastas dentro da pasta escolhida.', 'Also looks for videos in the folders inside the chosen folder.'), liga('subpastas'))}
+      ${ajuste(t('Ocultar traduções automáticas', 'Hide machine translations'),
+        t('Esconde legendas traduzidas por máquina, que costumam ter mais erros.', 'Hides machine-translated subtitles, which tend to have more mistakes.'), liga('ocultar_automaticas'))}
+      ${ajuste(t('Ocultar legendas para surdos (SDH)', 'Hide subtitles for the hearing impaired (SDH)'),
+        t('Esconde as que descrevem sons, como [música] e [porta bate].', 'Hides the ones that describe sounds, like [music] and [door slams].'), liga('ocultar_surdos'))}`,
+    download: () => `<h3>Download</h3><p>${t('Como as legendas são salvas ao lado dos vídeos.', 'How subtitles are saved next to the videos.')}</p>
+      ${ajuste(t('Nome do arquivo', 'File name'),
+        t('Com o idioma no nome, Plex, Jellyfin e Kodi identificam a língua da legenda.', 'With the language in the name, Plex, Jellyfin and Kodi identify the subtitle language.'),
+        segmento('idioma_no_nome', [[false, t('Filme.srt', 'Movie.srt')], [true, t('Filme.pt-BR.srt', 'Movie.en.srt')]]))}
+      ${ajuste(t('Se o vídeo já tiver legenda', 'If the video already has a subtitle'),
+        t('Manter as duas salva a nova com outro nome, sem apagar a antiga.', 'Keep both saves the new one under another name, without deleting the old one.'),
+        segmento('substituir', [[false, t('Manter as duas', 'Keep both')], [true, t('Substituir', 'Replace')]]))}`,
+    aparencia: () => `<h3>${t('Aparência', 'Appearance')}</h3><p>${t('Cores e imagens da janela.', 'Colors and images of the window.')}</p>
+      ${ajuste(t('Tema', 'Theme'), t('Escuro ou claro.', 'Dark or light.'), segmento('tema', [['escuro', t('Escuro', 'Dark')], ['claro', t('Claro', 'Light')]]))}
+      ${ajuste(t('Cor de destaque', 'Accent color'), t('Usada nos botões principais e nos itens selecionados.', 'Used on the main buttons and on selected items.'),
         `<div class="cores">${Object.entries(DESTAQUES).map(([id, d]) =>
-          `<button data-seg="destaque" data-v="${id}" title="${d.nome}" style="--c:${d.a}" aria-pressed="${F.destaque === id}"></button>`).join('')}</div>`)}
-      ${ajuste('Mostrar pôsteres', 'Exibe a capa do filme ou da série depois da busca.', liga('posters'))}`,
+          `<button data-seg="destaque" data-v="${id}" title="${t(...d.nome)}" style="--c:${d.a}" aria-pressed="${F.destaque === id}"></button>`).join('')}</div>`)}
+      ${ajuste(t('Mostrar pôsteres', 'Show posters'), t('Exibe a capa do filme ou da série depois da busca.', 'Shows the cover of the movie or series after the search.'), liga('posters'))}`,
   };
 
   abrirModal('', m => {
@@ -1063,12 +1120,12 @@ function abrirConfig(secao = 'provedores', alerta = '') {
     const desenhar = () => {
       const rolagem = $('.cfg-corpo', m)?.scrollTop || 0;
       m.innerHTML = `
-        <nav class="cfg-nav"><h2>Configurações</h2>
-          ${SECOES.map(([id, icone, nome]) => `<button data-secao="${id}" aria-selected="${id === secao}">${ic(icone)}${nome}</button>`).join('')}
+        <nav class="cfg-nav"><h2>${t('Configurações', 'Settings')}</h2>
+          ${SECOES.map(([id, icone, nome]) => `<button data-secao="${id}" aria-selected="${id === secao}">${ic(icone)}${t(...nome)}</button>`).join('')}
           <div class="versao">Subhound ${esc(S.cfg.versao)}</div></nav>
         <div class="cfg-corpo">${corpos[secao]()}</div>
-        <div class="cfg-rodape"><button class="btn fantasma" data-fechar>Cancelar</button>
-          <button class="btn primario" data-salvar>${ic('certo')}Salvar</button></div>`;
+        <div class="cfg-rodape"><button class="btn fantasma" data-fechar>${t('Cancelar', 'Cancel')}</button>
+          <button class="btn primario" data-salvar>${ic('certo')}${t('Salvar', 'Save')}</button></div>`;
       $('.cfg-corpo', m).scrollTop = rolagem;
     };
     desenhar();
@@ -1106,14 +1163,14 @@ async function salvarConfig(F) {
   const antes = S.cfg, dados = {};
   for (const k of CHAVES_CFG) dados[k] = typeof F[k] === 'string' && !/senha/.test(k) ? F[k].trim() : F[k];
   const r = await chamar('salvar_config', dados);
-  if (!r.ok) { avisar('erro', 'Não consegui salvar as configurações: ' + r.erro); return; }
+  if (!r.ok) { avisar('erro', t('Não consegui salvar as configurações: ', 'Could not save the settings: ') + r.erro); return; }
   const mudou = k => antes[k] !== dados[k];
   S.cfg = { ...antes, ...dados };
   fecharModal();
   if (CHAVES_CONTA.some(mudou)) S.provIds = null;      // a lista de provedores ativos mudou
   if (CHAVES_CONTA.some(mudou) || mudou('idioma')) limparResultados(); else refiltrar();
   desenharTudo();
-  avisar('ok', 'Configurações salvas.', 2500);
+  avisar('ok', t('Configurações salvas.', 'Settings saved.'), 2500);
   if (mudou('subpastas') && S.cfg.pasta) carregarPasta(S.cfg.pasta);
 }
 
@@ -1137,7 +1194,7 @@ document.addEventListener('click', e => {
     else if (acao === 'config') abrirConfig('provedores');
     else if (acao === 'buscar-todos') buscarTodos();
     else if (acao === 'baixar-todos') baixarTodos();
-    else if (acao === 'cancelar-lote' && S.lote) { S.lote.cancelar = true; S.lote.texto = 'Cancelando…'; desenharRodape(); }
+    else if (acao === 'cancelar-lote' && S.lote) { S.lote.cancelar = true; S.lote.texto = t('Cancelando…', 'Cancelling…'); desenharRodape(); }
     else if (acao === 'buscar' && v) buscarVideo(v);
     else if (acao === 'explorer' && v) chamar('mostrar_no_explorer', v.i);
     else if (acao === 'baixar' && v) baixarOpcao(v, v.opcoes.find(o => o.id === e.target.closest('[data-id]').dataset.id));
@@ -1200,13 +1257,16 @@ async function iniciar() {
   if (iniciado || !(window.pywebview && window.pywebview.api)) return;
   iniciado = true;
   S.cfg = await window.pywebview.api.estado();
+  LINGUA = S.cfg.lingua === 'pt' ? 'pt' : 'en';
+  traduzirPagina();
   S.filtro = S.cfg.filtro || 'todos';
   desenharTudo();
   document.body.classList.add('pronto');
   if (S.cfg.pasta) await carregarPasta(S.cfg.pasta);
-  if (!algumProvedorPronto()) abrirConfig('provedores', 'Ligue ao menos um provedor de legendas para começar.');
+  if (!algumProvedorPronto()) abrirConfig('provedores', t('Ligue ao menos um provedor de legendas para começar.', 'Turn on at least one subtitle provider to get started.'));
   else if (!algumaCredencial())
-    abrirConfig('provedores', 'Para baixar filmes e séries, informe as credenciais de pelo menos um provedor.');
+    abrirConfig('provedores', t('Para baixar legendas de filmes e séries, informe as credenciais de pelo menos um provedor.',
+      'To download subtitles for movies and series, enter the credentials of at least one provider.'));
 }
 window.addEventListener('pywebviewready', iniciar);
 iniciar();
