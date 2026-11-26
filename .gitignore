@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.lnk
+*.log
+config.json
+*-to-pr.md
