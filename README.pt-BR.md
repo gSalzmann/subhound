@@ -1,0 +1,265 @@
+<p align="center">
+  <a href="README.md">English</a> · <b>Português (Brasil)</b>
+</p>
+
+<p align="center">
+  <img src="docs/img/banner.pt-BR.svg" alt="Subhound — um cão farejador que encontra a legenda certa para os seus vídeos" width="900">
+</p>
+
+<p align="center">
+  <b>Aponte para uma pasta de filmes e séries: ele busca em cinco provedores de legendas ao mesmo tempo e mostra qual legenda serve para cada arquivo.</b><br>
+  Uma janela de verdade, não um terminal — escolha, clique, pronto.
+</p>
+
+<p align="center">
+  <a href="https://github.com/gSalzmann/subhound/archive/refs/heads/main.zip"><img alt="Baixar ZIP" src="https://img.shields.io/badge/Baixar-ZIP-FF9F1C?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <br><sub>Windows 10/11 · precisa do Python 3.10+ · veja <a href="#instalação">Instalação</a></sub>
+</p>
+
+<p align="center">
+  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
+  <img alt="Interface: pywebview + WebView2" src="https://img.shields.io/badge/interface-pywebview%20%2B%20WebView2-FF9F1C">
+  <img alt="5 provedores" src="https://img.shields.io/badge/provedores-5-2EA043">
+  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-8B949E"></a>
+</p>
+
+---
+
+## Por que "Subhound"?
+
+**Sub** vem de *subtitles*, "legendas" em inglês. **Hound** é o cão farejador — aquele que põe o focinho no
+chão e segue um rastro até achar o que foi buscar.
+
+É o que o programa faz: você entrega um arquivo de vídeo, ele pega o rastro (o nome do arquivo e a
+"impressão digital" dele) e segue por cinco sites de legendas até achar a legenda feita para aquele arquivo.
+No logotipo, o cão está com o focinho numa linha de legenda, e cada cor do rastro é um dos provedores
+consultados.
+
+## O que ele faz
+
+- 📁 **Trabalha com a pasta inteira**: lista todos os vídeos (com as subpastas) e mostra quais ainda estão sem legenda
+- 🐕 **Cinco provedores numa busca só**: OpenSubtitles, SubDL, SubSource, Legendas.net e Gestdown
+- 🎯 **Diz qual legenda serve**: *feita para este arquivo*, *nome igual ao do vídeo* ou uma porcentagem de semelhança
+- ⚡ **Resultados conforme chegam**: as legendas de cada provedor aparecem assim que ele responde; ninguém espera o mais lento
+- 🏷️ **Filtro por provedor**: uma aba colorida para cada um, com a contagem — inclusive os que não acharam nada
+- ⬇️ **Um clique para baixar**: a legenda é salva ao lado do vídeo, já com o nome certo
+- 🧺 **Em lote**: *Buscar para todos* e *Baixar melhores* para todos os vídeos sem legenda
+- 📦 **Abre os pacotes para você**: temporadas em `.zip` ou `.rar` são extraídas e o episódio certo é escolhido
+- 🖼️ **Pôsteres e títulos**: identifica o filme ou a série e mostra a capa
+- 🌍 **Oito idiomas**: português (Brasil e Portugal), inglês, espanhol, francês, italiano, alemão e japonês — ou português e inglês juntos
+- 🎨 **Temas escuro e claro**, com oito cores de destaque
+- 🔑 **Suas contas, suas cotas**: mostra quantos downloads restam e pula o provedor cuja cota do dia acabou
+
+## Capturas de tela
+
+<img src="docs/img/window.png" alt="Janela do Subhound: a lista de vídeos à esquerda e, para o filme selecionado, as legendas encontradas em cada provedor" width="900">
+
+À esquerda, os vídeos da pasta; à direita, todas as legendas encontradas para o vídeo selecionado, da que
+mais combina para a que menos combina. As abas coloridas filtram por provedor.
+
+### O quanto a legenda combina
+
+Todo resultado traz uma de três marcas:
+
+| Marca | Significado |
+|---|---|
+| 🟢 **Feita para este arquivo** | O provedor reconhece o arquivo exato pela impressão digital dele (hash). A sincronia é garantida. Só o OpenSubtitles faz isso. |
+| 🔵 **Nome igual ao do vídeo** | O nome da versão da legenda é idêntico ao do arquivo. Quase sempre fica em sincronia. |
+| 🟡 **Anel com porcentagem** | Mesmo filme ou episódio, outra versão. Quanto maior a semelhança, maior a chance; pode ficar fora de sincronia. |
+
+O primeiro resultado também vem marcado como **recomendado**. As outras etiquetas mostram o provedor, quem
+enviou, o número de downloads, *enviador confiável*, *para surdos*, *tradução automática* e *pacote da
+temporada*.
+
+### Séries
+
+<img src="docs/img/series.png" alt="Um episódio de série com legendas de cinco provedores; dois episódios já baixados" width="900">
+
+Os episódios são reconhecidos pelo nome do arquivo (`S01E02`, `1x02`…). Os vídeos baixados ganham a marca
+**Baixada**, e as abas *Sem legenda* e *Com legenda* atualizam as contagens na hora.
+
+### Resultados conforme chegam
+
+<img src="docs/img/progressive.png" alt="Uma busca em andamento: três provedores já responderam e dois ainda estão girando" width="900">
+
+Os provedores são consultados em paralelo. Os que já responderam mostram a contagem; os que ainda estão
+trabalhando mostram um indicador girando. A janela nunca trava durante a busca.
+
+### Provedor que não achou nada
+
+<img src="docs/img/provider-empty.png" alt="A aba do Gestdown com 0 resultados e o motivo: ele só tem legendas de séries" width="900">
+
+O provedor sem resultados continua na barra, com **0**. Clique nele e o Subhound explica o motivo — por
+exemplo, o Gestdown só tem séries e o Legendas.net só tem português.
+
+### Busca e download em lote
+
+<img src="docs/img/batch.png" alt="Busca em lote em andamento, com a barra de progresso no rodapé da lista" width="900">
+
+**Buscar para todos** busca legendas para todos os vídeos da lista. **Baixar melhores** baixa a melhor
+legenda de cada vídeo sem legenda, depois de pedir confirmação. Se a cota diária de um provedor acabar no
+meio, os vídeos seguintes recebem a melhor legenda dos outros provedores.
+
+### Configurações
+
+| Provedores | Aparência |
+|:---:|:---:|
+| <img src="docs/img/settings-providers.png" alt="Configurações dos provedores: chave liga/desliga, chave de API, testar conexão" width="440"> | <img src="docs/img/settings-appearance.png" alt="Configurações de aparência: tema, cor de destaque, pôsteres" width="440"> |
+
+### Tema claro
+
+<img src="docs/img/light.png" alt="Tema claro com a cor de destaque azul" width="900">
+
+> As capturas são a interface real exibida com dados de exemplo (obras em domínio público e Creative
+> Commons), por isso nenhuma conta ou biblioteca de verdade aparece nelas.
+
+## Provedores
+
+| Provedor | O que precisa | Vale saber |
+|---|---|---|
+| [**OpenSubtitles**](https://www.opensubtitles.com) | Chave de API ([gerar](https://www.opensubtitles.com/pt-BR/consumers)); usuário e senha são opcionais — com eles, os downloads contam na cota da sua conta | O maior acervo e o único que reconhece o arquivo exato. Também identifica a obra, o que deixa a busca nos outros provedores mais precisa. |
+| [**SubDL**](https://subdl.com) | Chave de API ([seu painel](https://subdl.com/panel/api)) | Enviado pela comunidade. As legendas vêm em zip; o Subhound extrai o arquivo certo. A chave gratuita tem limite diário de downloads. |
+| [**SubSource**](https://subsource.net) | Chave de API ([como obter](https://subsource.net/api-docs)) | Filmes e séries em vários idiomas. 60 consultas por minuto na chave gratuita. **Experimental**: escrito a partir da documentação da API e ainda não testado com uma chave real. |
+| [**Legendas.net**](https://legendas.net) | E-mail e senha da sua conta | Site brasileiro, só em português. 15 downloads por dia na conta gratuita. |
+| [**Gestdown**](https://gestdown.info) | Nada | Espelho do acervo do Addic7ed. Só séries, sem conta. |
+
+Cada provedor pode ser desligado e tem um botão **Testar conexão**, que confere a chave ou o login na hora.
+Sem nenhuma chave, o Subhound ainda busca no OpenSubtitles pelo nome e no Gestdown; para baixar do
+OpenSubtitles a chave é obrigatória.
+
+### Como a busca acontece
+
+```mermaid
+flowchart LR
+    V([Arquivo de vídeo]) --> N["Nome → título, ano,<br/>temporada e episódio"]
+    V --> H[Impressão digital do arquivo]
+    N --> OS
+    H --> OS["OpenSubtitles<br/>identifica a obra"]
+    OS -- "código IMDb / TMDB" --> P((em paralelo))
+    P --> SD[SubDL]
+    P --> SS[SubSource]
+    P --> LN[Legendas.net]
+    P --> GD[Gestdown]
+    OS --> L["Uma lista só, a melhor primeiro"]
+    SD --> L
+    SS --> L
+    LN --> L
+    GD --> L
+```
+
+O OpenSubtitles vai primeiro porque a resposta dele identifica o filme ou a série; os outros então buscam
+por esse código em vez de adivinhar pelo nome do arquivo. Os resultados de cada um entram na lista no
+momento em que ele responde. Um provedor que falha (chave errada, cota, rede) é avisado na própria aba e não
+interrompe os demais.
+
+## Instalação
+
+Requisitos: **Windows 10 ou 11** e **[Python](https://www.python.org/downloads/) 3.10 ou mais novo**.
+A janela usa o WebView2, que já vem com o Windows 11 e com o Microsoft Edge.
+
+1. [Baixe o ZIP](https://github.com/gSalzmann/subhound/archive/refs/heads/main.zip) e extraia, ou clone o
+   repositório:
+
+   ```bat
+   git clone https://github.com/gSalzmann/subhound.git
+   ```
+
+2. Instale a única dependência (uma vez só):
+
+   ```bat
+   python -m pip install -r requirements.txt
+   ```
+
+3. Dê dois cliques em **`subhound.pyw`**.
+
+Para ter um atalho **Subhound** na Área de Trabalho, com o ícone do programa, dê dois cliques em
+`criar-atalho.bat` (ou execute `python subhound.pyw --atalho`). O atalho pode ser fixado na barra de tarefas.
+
+## Como usar
+
+1. Clique no nome da pasta, no topo, e escolha onde estão os vídeos.
+2. Abra a engrenagem → **Provedores** e preencha as chaves dos provedores que você usa. O **Testar conexão**
+   diz na hora se cada um está funcionando.
+3. Clique num vídeo e em **Buscar legendas** — ou em **Buscar para todos** para a lista inteira.
+4. Clique em **Baixar** na legenda que quiser, ou em **Baixar melhores** para pegar a primeira de cada vídeo
+   sem legenda.
+
+A legenda é salva na mesma pasta do vídeo, com o mesmo nome, para que os players a encontrem sozinhos. O
+seletor de idioma no topo troca o idioma da busca a qualquer momento.
+
+## Configurações
+
+Abra pela engrenagem. Nada é aplicado antes de clicar em **Salvar**.
+
+| Seção | Opção | Padrão | O que faz |
+|---|---|---|---|
+| Provedores | Chave liga/desliga de cada provedor | ligado | Deixa o provedor fora das buscas |
+| | Credenciais | vazio | Chave de API, ou e-mail e senha, de cada provedor |
+| | Testar conexão | — | Confere a chave ou o login, sem salvar |
+| Busca | Idioma das legendas | Português (Brasil) | Idioma buscado; também fica no topo da janela |
+| | Incluir subpastas | ligado | Procura vídeos nas pastas dentro da pasta escolhida |
+| | Ocultar traduções automáticas | desligado | Esconde legendas traduzidas por máquina |
+| | Ocultar legendas para surdos (SDH) | desligado | Esconde as que descrevem sons, como `[música]` |
+| Download | Nome do arquivo | `Filme.srt` | `Filme.srt` ou `Filme.pt-BR.srt` — com o idioma no nome, Plex, Jellyfin e Kodi identificam a língua |
+| | Se o vídeo já tiver legenda | manter as duas | Salva a nova com outro nome, ou substitui a antiga |
+| Aparência | Tema | escuro | Escuro ou claro |
+| | Cor de destaque | âmbar | Âmbar, coral, vermelho, rosa, roxo, azul, turquesa ou verde |
+| | Mostrar pôsteres | ligado | Exibe a capa do filme ou da série depois da busca |
+
+Tudo fica em `%APPDATA%\Subhound\config.json` (texto simples; apague o arquivo para recomeçar).
+
+> **Chaves e senhas ficam salvas sem criptografia** nesse arquivo, legíveis por quem tiver acesso ao seu
+> usuário do Windows. Não o compartilhe.
+
+## Arquivos aceitos
+
+- **Vídeos**: `.mkv` `.mp4` `.avi` `.mov` `.wmv` `.m4v` `.mpg` `.mpeg` `.ts` `.webm` `.flv` `.divx` `.ogm`
+- **Um vídeo conta como "com legenda"** quando a pasta tem um `.srt` `.sub` `.ass` `.ssa` ou `.vtt` com o
+  mesmo nome (com ou sem o idioma no final)
+- **Pacotes dos provedores**: `.zip` é aberto pelo próprio Python; `.rar` usa o `tar.exe` que vem com o
+  Windows 10 e 11
+
+## Solução de problemas
+
+| Sintoma | O que fazer |
+|---|---|
+| Aparece um aviso pedindo para instalar um componente | Execute `python -m pip install -r requirements.txt` e abra o programa de novo |
+| Nada acontece ao abrir o `subhound.pyw` | Leia `%APPDATA%\Subhound\erro.log` — os erros de inicialização são gravados ali |
+| A aba de um provedor mostra um **!** vermelho | Clique nela para ler o erro: chave errada, cota esgotada ou site fora do ar |
+| "Limite diário de downloads … atingido" | É a cota diária do provedor para a sua conta; a mensagem diz quando ela renova |
+| A legenda está fora de sincronia | Prefira os resultados marcados como *feita para este arquivo* ou *nome igual*; senão, tente a próxima da lista |
+
+Uma busca que encontra a conexão interrompida é repetida até três vezes antes de mostrar erro.
+
+## Organização
+
+```
+subhound.pyw      abre a janela e liga a interface ao núcleo
+nucleo.py         o núcleo: provedores, leitura das pastas, correspondência e configuração (só biblioteca padrão)
+ui/index.html     a interface inteira (HTML, CSS e JavaScript num arquivo)
+ui/icone.ico      ícone do programa (origem: docs/img/icon.svg)
+criar-atalho.bat  cria o atalho na Área de Trabalho
+docs/img/         imagens usadas neste README
+```
+
+## Privacidade
+
+O Subhound não tem telemetria nem servidor próprio. Ele só conversa com os provedores que você deixar
+ligados, enviando o que uma busca de legenda precisa: o título tirado do nome do arquivo, temporada e
+episódio, o idioma e — no OpenSubtitles — a impressão digital do arquivo. Suas credenciais vão apenas para o
+provedor a que pertencem.
+
+## Aviso
+
+O Subhound é um projeto independente, sem vínculo com OpenSubtitles, SubDL, SubSource, Legendas.net,
+Gestdown ou Addic7ed. Ele usa a API pública de cada site com a **sua** conta e dentro dos limites dela. As
+legendas pertencem a quem as criou e enviou.
+
+## Histórico de versões
+
+Veja o [CHANGELOG.md](CHANGELOG.md).
+
+## Licença
+
+[MIT](LICENSE) — use, modifique e redistribua à vontade, mantendo o aviso de direitos autorais.

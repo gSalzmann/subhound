@@ -1,0 +1,264 @@
+<p align="center">
+  <b>English</b> · <a href="README.pt-BR.md">Português (Brasil)</a>
+</p>
+
+<p align="center">
+  <img src="docs/img/banner.svg" alt="Subhound — a hound that sniffs out the right subtitles for your videos" width="900">
+</p>
+
+<p align="center">
+  <b>Point it at a folder of movies and series: it searches five subtitle providers at once and shows which subtitle fits each file.</b><br>
+  A desktop window, not a terminal — pick, click, done.
+</p>
+
+<p align="center">
+  <a href="https://github.com/gSalzmann/subhound/archive/refs/heads/main.zip"><img alt="Download ZIP" src="https://img.shields.io/badge/Download-ZIP-FF9F1C?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <br><sub>Windows 10/11 · needs Python 3.10+ · see <a href="#install">Install</a></sub>
+</p>
+
+<p align="center">
+  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
+  <img alt="Interface: pywebview + WebView2" src="https://img.shields.io/badge/UI-pywebview%20%2B%20WebView2-FF9F1C">
+  <img alt="5 providers" src="https://img.shields.io/badge/providers-5-2EA043">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-8B949E"></a>
+</p>
+
+---
+
+## Why "Subhound"?
+
+**Sub** comes from *subtitles*. A **hound** is a scent dog — the kind that puts its nose to the ground and
+follows a trail until it finds what it was sent for.
+
+That is what the program does: you give it a video file, it picks up the trail (the file's name and its
+fingerprint) and tracks it through five subtitle sites until it finds the subtitle made for that exact file.
+In the logo, the hound has its nose on a subtitle line, and each color in the trail is one of the providers
+it searches.
+
+## What it does
+
+- 📁 **Works on a whole folder**: lists every video (subfolders included) and shows which ones still have no subtitle
+- 🐕 **Five providers in one search**: OpenSubtitles, SubDL, SubSource, Legendas.net and Gestdown
+- 🎯 **Tells you which subtitle fits**: *made for this file*, *same name as the video*, or a similarity percentage
+- ⚡ **Results as they arrive**: each provider's subtitles show up as soon as it answers; nothing waits for the slowest one
+- 🏷️ **Filter by provider**: one colored tab per provider, with its count — including the ones that found nothing
+- ⬇️ **One click to download**: the subtitle is saved next to the video with the right name
+- 🧺 **Batch mode**: *Search for all* and *Download the best ones* for every video without a subtitle
+- 📦 **Opens archives for you**: season packs in `.zip` or `.rar` are unpacked and the right episode is picked
+- 🖼️ **Posters and titles**: identifies the movie or series and shows its cover
+- 🌍 **Eight languages**: Portuguese (Brazil and Portugal), English, Spanish, French, Italian, German and Japanese — or Portuguese and English together
+- 🎨 **Dark and light themes** with eight accent colors
+- 🔑 **Your accounts, your quotas**: shows how many downloads are left and skips a provider when its daily limit runs out
+
+> The interface is in Brazilian Portuguese for now.
+
+## Screenshots
+
+<img src="docs/img/window.png" alt="Subhound window: the video list on the left and, for the selected movie, the subtitles found in each provider" width="900">
+
+On the left, the videos of the folder; on the right, every subtitle found for the selected one, best match
+first. The colored tabs filter by provider.
+
+### How well a subtitle matches
+
+Every result carries one of three marks:
+
+| Mark | Meaning |
+|---|---|
+| 🟢 **Made for this file** | The provider recognizes the exact video file by its fingerprint (hash). Timing is guaranteed to match. OpenSubtitles only. |
+| 🔵 **Same name as the video** | The subtitle's release name is identical to the file name. Almost always in sync. |
+| 🟡 **Ring with a percentage** | Same movie or episode, different release. The higher the similarity, the better the odds; it may be out of sync. |
+
+The top result is also flagged as **recommended**. Extra tags show the provider, the uploader, downloads,
+*trusted uploader*, *hearing impaired*, *machine translated* and *season pack*.
+
+### Series
+
+<img src="docs/img/series.png" alt="An episode of a series with subtitles from five providers; two episodes already downloaded" width="900">
+
+Episodes are recognized from the file name (`S01E02`, `1x02`…). Downloaded videos get a **Baixada** mark,
+and the *Sem legenda* / *Com legenda* tabs keep their counts up to date as you go.
+
+### Results as they arrive
+
+<img src="docs/img/progressive.png" alt="A search in progress: three providers already answered, two are still spinning" width="900">
+
+Providers are queried in parallel. The ones that already answered show their count; the ones still working
+show a spinner. The window never freezes while a search is running.
+
+### A provider that found nothing
+
+<img src="docs/img/provider-empty.png" alt="The Gestdown tab showing 0 results and the reason: it only has subtitles for series" width="900">
+
+A provider with no results stays in the bar with a **0**. Click it and Subhound says why — for example,
+Gestdown only has series, and Legendas.net only has Portuguese.
+
+### Batch search and download
+
+<img src="docs/img/batch.png" alt="Batch search in progress, with a progress bar at the bottom of the list" width="900">
+
+**Buscar para todos** searches every video in the list. **Baixar melhores** then downloads the best
+subtitle for each video that has none, after asking for confirmation. If a provider's daily quota runs out
+halfway, the remaining videos get their best subtitle from the other providers.
+
+### Settings
+
+| Providers | Appearance |
+|:---:|:---:|
+| <img src="docs/img/settings-providers.png" alt="Provider settings: switch, API key, test connection" width="440"> | <img src="docs/img/settings-appearance.png" alt="Appearance settings: theme, accent color, posters" width="440"> |
+
+### Light theme
+
+<img src="docs/img/light.png" alt="Light theme with the blue accent color" width="900">
+
+> The screenshots are the real interface rendered with sample data (public-domain and Creative Commons
+> titles), so no real account or library appears in them.
+
+## Providers
+
+| Provider | What you need | Good to know |
+|---|---|---|
+| [**OpenSubtitles**](https://www.opensubtitles.com) | An API key ([create one](https://www.opensubtitles.com/en/consumers)); user and password are optional — with them, downloads count against your own account's quota | The largest catalog and the only one that recognizes the exact file. It also identifies the title, which makes the other providers' searches more precise. |
+| [**SubDL**](https://subdl.com) | An API key ([your panel](https://subdl.com/panel/api)) | Community uploads. Subtitles come zipped; Subhound extracts the right file. The free key has a daily download limit. |
+| [**SubSource**](https://subsource.net) | An API key ([how to get one](https://subsource.net/api-docs)) | Movies and series in many languages. 60 requests per minute on the free key. **Experimental**: written from the API documentation and not yet tested with a live key. |
+| [**Legendas.net**](https://legendas.net) | The e-mail and password of your account | Brazilian site, Portuguese only. 15 downloads per day on the free account. |
+| [**Gestdown**](https://gestdown.info) | Nothing | A mirror of Addic7ed's catalog. Series only, no account required. |
+
+Each provider can be switched off, and has a **Testar conexão** button that checks the key or the login on
+the spot. With no key at all, Subhound still searches OpenSubtitles by name and Gestdown; downloading from
+OpenSubtitles requires the key.
+
+### How a search runs
+
+```mermaid
+flowchart LR
+    V([Video file]) --> N["Name → title, year,<br/>season and episode"]
+    V --> H[File fingerprint]
+    N --> OS
+    H --> OS["OpenSubtitles<br/>identifies the title"]
+    OS -- "IMDb / TMDB id" --> P((in parallel))
+    P --> SD[SubDL]
+    P --> SS[SubSource]
+    P --> LN[Legendas.net]
+    P --> GD[Gestdown]
+    OS --> L["One list, best match first"]
+    SD --> L
+    SS --> L
+    LN --> L
+    GD --> L
+```
+
+OpenSubtitles goes first because its answer identifies the movie or series; the others then search by that
+id instead of guessing from the file name. Each one's results are added to the list the moment it answers.
+A provider that fails (bad key, quota, network) is reported on its own tab and does not stop the others.
+
+## Install
+
+Requirements: **Windows 10 or 11** and **[Python](https://www.python.org/downloads/) 3.10 or newer**.
+The window uses the WebView2 runtime, which ships with Windows 11 and with Microsoft Edge.
+
+1. [Download the ZIP](https://github.com/gSalzmann/subhound/archive/refs/heads/main.zip) and extract it,
+   or clone the repository:
+
+   ```bat
+   git clone https://github.com/gSalzmann/subhound.git
+   ```
+
+2. Install the one dependency (once):
+
+   ```bat
+   python -m pip install -r requirements.txt
+   ```
+
+3. Double-click **`subhound.pyw`**.
+
+To get a **Subhound** shortcut on the Desktop, with the program's icon, double-click `criar-atalho.bat`
+(or run `python subhound.pyw --atalho`). The shortcut can be pinned to the taskbar.
+
+## Using it
+
+1. Click the folder name at the top and choose where your videos are.
+2. Open the gear icon → **Provedores** and fill in the keys of the providers you use. **Testar conexão**
+   tells you right away whether each one works.
+3. Click a video and then **Buscar legendas** — or **Buscar para todos** for the whole list.
+4. Click **Baixar** on the subtitle you want, or **Baixar melhores** to get the top one for every video
+   that has no subtitle.
+
+The subtitle is saved in the same folder as the video, with the same name, so players pick it up on their
+own. The language selector at the top changes the search language at any time.
+
+## Settings
+
+Open them with the gear icon. Nothing is applied until you click **Salvar**.
+
+| Section | Option | Default | What it does |
+|---|---|---|---|
+| Provedores | Switch of each provider | on | Leaves a provider out of the searches |
+| | Credentials | empty | API key, or e-mail and password, of each provider |
+| | Testar conexão | — | Checks the key or the login without saving |
+| Busca | Idioma das legendas | Português (Brasil) | Language searched; also available at the top of the window |
+| | Incluir subpastas | on | Looks for videos inside the folders of the chosen folder |
+| | Ocultar traduções automáticas | off | Hides machine-translated subtitles |
+| | Ocultar legendas para surdos (SDH) | off | Hides the ones that describe sounds, like `[music]` |
+| Download | Nome do arquivo | `Movie.srt` | `Movie.srt` or `Movie.pt-BR.srt` — with the language in the name, Plex, Jellyfin and Kodi identify it |
+| | Se o vídeo já tiver legenda | keep both | Saves the new one under another name, or replaces the old one |
+| Aparência | Tema | dark | Dark or light |
+| | Cor de destaque | amber | Amber, coral, red, pink, purple, blue, turquoise or green |
+| | Mostrar pôsteres | on | Shows the cover of the movie or series after a search |
+
+Everything is kept in `%APPDATA%\Subhound\config.json` (plain text; delete it to start over).
+
+> **Keys and passwords are stored unencrypted** in that file, readable by anyone with access to your
+> Windows user. Don't share it.
+
+## Supported files
+
+- **Videos**: `.mkv` `.mp4` `.avi` `.mov` `.wmv` `.m4v` `.mpg` `.mpeg` `.ts` `.webm` `.flv` `.divx` `.ogm`
+- **A video counts as "with subtitle"** when the folder has a `.srt` `.sub` `.ass` `.ssa` or `.vtt` with
+  the same name (with or without the language suffix)
+- **Archives from providers**: `.zip` is handled by Python itself; `.rar` uses the `tar.exe` that comes
+  with Windows 10 and 11
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| A message asks to install a component | Run `python -m pip install -r requirements.txt` and open the program again |
+| Nothing happens when opening `subhound.pyw` | Read `%APPDATA%\Subhound\erro.log` — startup errors are written there |
+| A provider's tab shows a red **!** | Click it to read the error: wrong key, quota used up or the site is unreachable |
+| A "daily download limit reached" message (*Limite diário de downloads … atingido*) | It is the provider's daily quota for your account; the message says when it renews |
+| The subtitle is out of sync | Prefer results marked *made for this file* or *same name*; otherwise try the next one in the list |
+
+A search that hits a dropped connection is tried up to three times before an error is shown.
+
+## Layout
+
+```
+subhound.pyw      opens the window and connects the interface to the core
+nucleo.py         the core: providers, folder scanning, matching and settings (standard library only)
+ui/index.html     the whole interface (HTML, CSS and JavaScript in one file)
+ui/icone.ico      program icon (source: docs/img/icon.svg)
+criar-atalho.bat  creates the Desktop shortcut
+docs/img/         images used in this README
+```
+
+## Privacy
+
+Subhound has no telemetry and no server of its own. It only talks to the providers you leave switched on,
+sending what a subtitle search needs: the title taken from the file name, season and episode, the language
+and — for OpenSubtitles — the file's fingerprint. Your credentials go only to the provider they belong to.
+
+## Disclaimer
+
+Subhound is an independent project, not affiliated with OpenSubtitles, SubDL, SubSource, Legendas.net,
+Gestdown or Addic7ed. It uses each site's public API with **your own** account and within the limits of that
+account. Subtitles belong to their authors and uploaders.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) — use, modify and redistribute freely, keeping the copyright notice.
