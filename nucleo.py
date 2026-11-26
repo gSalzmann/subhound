@@ -1,0 +1,1087 @@
+"""
+Núcleo do Subhound: configuração, leitura de pastas e os provedores de
+legendas (OpenSubtitles, SubDL, SubSource, Legendas.net e Gestdown).
+
+Só usa a biblioteca padrão do Python. A interface fica em subhound.pyw + ui/.
+"""
+
+import difflib
+import http.client as http_client
+import io
+import json
+import os
+import re
+import struct
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+APP_NAME = "Subhound"
+APP_VERSION = "1.0.0"
+USER_AGENT = f"{APP_NAME} v{APP_VERSION}"
+
+EXTENSOES_VIDEO = {".mkv", ".mp4", ".avi", ".mov", ".wmv", ".m4v", ".mpg",
+                   ".mpeg", ".ts", ".webm", ".flv", ".divx", ".ogm"}
+EXTENSOES_LEGENDA = {".srt", ".sub", ".ass", ".ssa", ".vtt"}
+
+PASTA_CONFIG = Path(os.environ.get("APPDATA", Path.home())) / APP_NAME
+ARQ_CONFIG = PASTA_CONFIG / "config.json"
+# Pasta usada quando o programa ainda se chamava "Legendas" (ver migrar_config_antiga).
+PASTA_CONFIG_ANTIGA = PASTA_CONFIG.parent / "LegendasOS"
+
+# Opções gravadas em config.json e seus valores padrão.
+PADROES = {
+    "pasta": "", "idioma": "pt-br", "subpastas": True, "filtro": "todos",
+    "tema": "escuro", "destaque": "ambar", "posters": True,
+    "ocultar_automaticas": False, "ocultar_surdos": False,
+    "idioma_no_nome": False, "substituir": False,
+    "os_ativo": True, "api_key": "", "usuario": "", "senha": "",
+    "subdl_ativo": True, "subdl_api_key": "",
+    "legendasnet_ativo": True, "legendasnet_email": "", "legendasnet_senha": "",
+    "subsource_ativo": True, "subsource_api_key": "",
+    "gestdown_ativo": True,
+}
+CHAVES_CONTA = ("os_ativo", "api_key", "usuario", "senha", "subdl_ativo", "subdl_api_key",
+                "legendasnet_ativo", "legendasnet_email", "legendasnet_senha",
+                "subsource_ativo", "subsource_api_key", "gestdown_ativo")
+
+
+# ----------------------------------------------------------------------------
+# Configuração
+# ----------------------------------------------------------------------------
+
+def carregar_config():
+    try:
+        return json.loads(ARQ_CONFIG.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def migrar_config_antiga():
+    """Na primeira vez com o nome novo, traz as configurações da pasta antiga
+    (que fica intacta). Devolve True se copiou alguma coisa."""
+    antigo = PASTA_CONFIG_ANTIGA / "config.json"
+    if ARQ_CONFIG.exists() or not antigo.exists():
+        return False
+    try:
+        PASTA_CONFIG.mkdir(parents=True, exist_ok=True)
+        ARQ_CONFIG.write_bytes(antigo.read_bytes())
+        return True
+    except OSError:
+        return False
+
+
+def salvar_config(cfg):
+    """Grava mesclando com o que já está no disco, para que uma segunda janela
+    do programa não apague dados salvos pela outra."""
+    PASTA_CONFIG.mkdir(parents=True, exist_ok=True)
+    atual = carregar_config()
+    atual.update(cfg)
+    ARQ_CONFIG.write_text(json.dumps(atual, indent=2, ensure_ascii=False), encoding="utf-8")
+    return atual
+
+
+# ----------------------------------------------------------------------------
+# Arquivos e nomes
+# ----------------------------------------------------------------------------
+
+def hash_opensubtitles(caminho):
+    """Hash oficial do OpenSubtitles: tamanho + soma dos primeiros e últimos 64 KB."""
+    bloco = 65536
+    tamanho = os.path.getsize(caminho)
+    if tamanho < bloco * 2:
+        return None
+    h = tamanho
+    with open(caminho, "rb") as f:
+        for pos in (0, tamanho - bloco):
+            f.seek(pos)
+            for (v,) in struct.iter_unpack("<Q", f.read(bloco)):
+                h = (h + v) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}"
+
+
+def normalizar(nome):
+    nome = re.sub(r"\.(srt|sub|ass|ssa|vtt|mkv|mp4|avi)$", "", (nome or "").strip(), flags=re.I)
+    return re.sub(r"[^a-z0-9]+", " ", nome.lower()).strip()
+
+
+def interpretar_nome(stem):
+    """Extrai título, ano, temporada e episódio a partir do nome do arquivo."""
+    texto = re.sub(r"[._]+", " ", stem)
+    info = {}
+    m = re.search(r"\bS(\d{1,2})\s?E(\d{1,3})\b", texto, re.I) or \
+        re.search(r"\b(\d{1,2})x(\d{2,3})\b", texto, re.I)
+    if m:
+        info["season_number"] = int(m.group(1))
+        info["episode_number"] = int(m.group(2))
+        texto = texto[:m.start()]
+    else:
+        m = re.search(r"[\(\[ ]((?:19|20)\d{2})[\)\] ]?", texto + " ")
+        if m and m.start() > 0:
+            info["year"] = int(m.group(1))
+            texto = texto[:m.start()]
+    titulo = re.sub(r"[\(\[\]\)\-]+", " ", texto)
+    info["query"] = re.sub(r"\s+", " ", titulo).strip().lower() or stem.lower()
+    return info
+
+
+def classificar(stem_video, nomes):
+    """Compara o nome do vídeo com os nomes de uma legenda.
+    Devolve (nível, semelhança %): nível 1 = nome idêntico, 2 = outra versão."""
+    alvo = normalizar(stem_video)
+    melhores = [normalizar(n) for n in nomes if n]
+    if not melhores:
+        return 2, 0
+    if alvo in melhores:
+        return 1, 100
+    return 2, round(100 * max(difflib.SequenceMatcher(None, alvo, n).ratio() for n in melhores))
+
+
+def listar_videos(pasta, subpastas=True, limite=3000):
+    """Lista os vídeos da pasta. Devolve (itens, cortou_no_limite)."""
+    pasta = Path(pasta)
+    itens = []
+    for raiz, dirs, arquivos in os.walk(pasta):
+        if subpastas:
+            dirs[:] = sorted((d for d in dirs if not d.startswith((".", "$"))), key=str.lower)
+        else:
+            dirs[:] = []
+        legendas = [a.lower() for a in arquivos
+                    if os.path.splitext(a)[1].lower() in EXTENSOES_LEGENDA]
+        for nome in sorted(arquivos, key=str.lower):
+            stem, ext = os.path.splitext(nome)
+            if ext.lower() not in EXTENSOES_VIDEO:
+                continue
+            caminho = Path(raiz) / nome
+            try:
+                tamanho = caminho.stat().st_size
+            except OSError:
+                tamanho = 0
+            info = interpretar_nome(stem)
+            rel = os.path.relpath(raiz, pasta)
+            itens.append({
+                "caminho": caminho,
+                "nome": nome,
+                "pasta": "" if rel == "." else rel,
+                "titulo": info["query"].title(),
+                "ano": info.get("year"),
+                "temporada": info.get("season_number"),
+                "episodio": info.get("episode_number"),
+                "tamanho": tamanho,
+                "tem_legenda": any(l.startswith(stem.lower() + ".") for l in legendas),
+            })
+            if len(itens) >= limite:
+                return itens, True
+    return itens, False
+
+
+def destino_legenda(video, idioma, ext=".srt", idioma_no_nome=False, substituir=False):
+    """Caminho onde salvar a legenda, ao lado do vídeo.
+    Padrão: Filme.srt (ou Filme.pt-BR.srt com idioma_no_nome). Se o arquivo já
+    existir e não for para substituir, numera: Filme.pt-BR.srt, Filme.pt-BR.2.srt…"""
+    base = Path(video).with_suffix("")
+    idioma = re.sub(r"[^A-Za-z0-9-]", "", idioma or "") or "leg"
+    destino = Path(f"{base}.{idioma}{ext}" if idioma_no_nome else f"{base}{ext}")
+    if destino.exists() and not substituir:
+        destino = Path(f"{base}.{idioma}{ext}")
+        n = 2
+        while destino.exists():
+            destino = Path(f"{base}.{idioma}.{n}{ext}")
+            n += 1
+    return destino
+
+
+def gravar_legenda(destino, conteudo):
+    try:
+        Path(destino).write_bytes(conteudo)
+    except OSError as e:
+        raise ErroAPI(f"Não consegui salvar a legenda em {destino}: {e.strerror}")
+
+
+# ----------------------------------------------------------------------------
+# Base dos provedores
+# ----------------------------------------------------------------------------
+
+class ErroAPI(Exception):
+    pass
+
+
+class ErroCredencial(ErroAPI):
+    """Chave ou senha recusada: não adianta tentar a busca de outro jeito."""
+
+
+def tentar_buscas(tentativas, buscar):
+    """Roda as buscas em ordem e devolve os itens da primeira que achar algo.
+    Uma tentativa que falha (por exemplo, um filtro que o serviço não aceita)
+    não impede as seguintes; o erro só sobe se nenhuma funcionar."""
+    erro = None
+    alguma_ok = False
+    for params in tentativas:
+        try:
+            itens = buscar(params)
+        except ErroCredencial:
+            raise
+        except ErroAPI as e:
+            erro = e
+            continue
+        alguma_ok = True
+        if itens:
+            return itens
+    if erro and not alguma_ok:
+        raise erro
+    return []
+
+
+class Ritmo:
+    """Garante um intervalo mínimo entre requisições a um mesmo serviço."""
+
+    def __init__(self, intervalo):
+        self.intervalo = intervalo
+        self._ultima = 0.0
+        self._trava = threading.Lock()
+
+    def esperar(self):
+        with self._trava:
+            falta = self.intervalo - (time.time() - self._ultima)
+            if falta > 0:
+                time.sleep(falta)
+            self._ultima = time.time()
+
+
+def http(url, metodo="GET", cabecalhos=None, corpo=None, timeout=30):
+    """Faz uma requisição e devolve (status, cabeçalhos, bytes) mesmo em erro HTTP."""
+    cab = {"User-Agent": USER_AGENT}
+    cab.update(cabecalhos or {})
+    dados = None
+    if corpo is not None:
+        dados = json.dumps(corpo).encode()
+        cab["Content-Type"] = "application/json"
+    # Quedas de conexão (o servidor fecha no meio, tempo esgotado) costumam ser
+    # passageiras: as consultas são repetidas até 3 vezes. Envios (POST) não,
+    # para não correr o risco de gastar duas vezes a cota de download.
+    tentativas = 3 if metodo == "GET" else 1
+    for tentativa in range(tentativas):
+        req = urllib.request.Request(url, data=dados, headers=cab, method=metodo)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.status, r.headers, r.read()
+        except urllib.error.HTTPError as e:
+            try:
+                return e.code, e.headers, e.read()
+            except (OSError, http_client.HTTPException) as erro_leitura:
+                erro = erro_leitura
+        except urllib.error.URLError as e:
+            erro = e.reason
+        except (OSError, http_client.HTTPException) as e:
+            erro = e
+        if tentativa < tentativas - 1:
+            time.sleep(1.2 * (tentativa + 1))
+    raise ErroAPI(f"Falha de conexão: {_explicar_conexao(erro)}")
+
+
+def _explicar_conexao(erro):
+    texto = str(erro)
+    if isinstance(erro, (ConnectionResetError, ConnectionAbortedError, http_client.RemoteDisconnected,
+                         http_client.IncompleteRead)) or "10054" in texto or "10053" in texto:
+        return "o servidor encerrou a conexão. Tente de novo em instantes."
+    if isinstance(erro, TimeoutError) or "timed out" in texto:
+        return "o servidor demorou demais para responder."
+    if "getaddrinfo" in texto or "11001" in texto:
+        return "sem acesso à internet ou o endereço do servidor não foi encontrado."
+    return texto
+
+
+def _json(dados):
+    try:
+        return json.loads(dados.decode("utf-8", "replace"))
+    except ValueError:
+        return {}
+
+
+def nova_opcao(provedor, ref, release, idioma, nomes, video, **extras):
+    nivel, semelhanca = classificar(Path(video).stem, nomes)
+    opcao = {
+        "id": f"{provedor}:{ref}", "provedor": provedor, "ref": ref,
+        "release": release or "(sem nome)", "idioma": idioma,
+        "nivel": nivel, "similaridade": semelhanca,
+        "downloads": None, "nota": 0, "automatica": False, "surdos": False,
+        "confiavel": False, "partes": 1, "pacote": False, "data": "", "enviado_por": "",
+    }
+    opcao.update(extras)
+    return opcao
+
+
+def ordenar(opcoes):
+    opcoes.sort(key=lambda o: (o["nivel"], o["automatica"], -o["similaridade"], -(o["downloads"] or 0)))
+    return opcoes
+
+
+# ----------------------------------------------------------------------------
+# OpenSubtitles.com
+# ----------------------------------------------------------------------------
+
+class OpenSubtitles:
+    id = "opensubtitles"
+    nome = "OpenSubtitles"
+
+    def __init__(self, api_key="", usuario="", senha=""):
+        self.api_key = (api_key or "").strip()
+        self.usuario = (usuario or "").strip()
+        self.senha = senha or ""
+        self.token = None
+        self.host = "api.opensubtitles.com"
+        self._ritmo = Ritmo(0.35)       # a API permite ~5 requisições por segundo
+
+    def _req(self, metodo, caminho, params=None, corpo=None, tentativas=3):
+        url = f"https://{self.host}/api/v1{caminho}"
+        if params:
+            # A API exige parâmetros em ordem alfabética (senão responde 301).
+            url += "?" + urllib.parse.urlencode(sorted(params.items()))
+        cab = {"Accept": "application/json"}
+        if self.api_key:
+            cab["Api-Key"] = self.api_key
+        if self.token:
+            cab["Authorization"] = f"Bearer {self.token}"
+        for tentativa in range(tentativas):
+            self._ritmo.esperar()
+            status, _, dados = http(url, metodo, cab, corpo)
+            if status == 429 and tentativa < tentativas - 1:
+                time.sleep(1.5 * (tentativa + 1))
+                continue
+            resposta = _json(dados)
+            if status >= 400:
+                msg = resposta.get("message") or dados.decode("utf-8", "replace")
+                raise ErroAPI(f"HTTP {status}: {str(msg)[:300]}")
+            return resposta
+
+    def login(self):
+        if not (self.usuario and self.senha):
+            return False
+        r = self._req("POST", "/login", corpo={"username": self.usuario, "password": self.senha})
+        self.token = r.get("token")
+        if r.get("base_url"):
+            self.host = r["base_url"].replace("https://", "").rstrip("/")
+        return bool(self.token)
+
+    def testar(self):
+        if not self.api_key:
+            raise ErroAPI("Informe a chave de API.")
+        try:
+            # A busca aceita qualquer chave; só o download a confere. Pedir um
+            # arquivo inexistente valida a chave sem gastar a cota: chave boa
+            # responde 406 "Invalid file_id", chave ruim responde 403.
+            self._req("POST", "/download", corpo={"file_id": 0})
+        except ErroAPI as e:
+            if "403" in str(e) or "401" in str(e):
+                raise ErroAPI("O OpenSubtitles não aceitou a chave de API.")
+            if "406" not in str(e):
+                raise
+        if self.usuario and self.senha:
+            self.token = None
+            try:
+                self.login()
+            except ErroAPI as e:
+                raise ErroAPI(f"A chave funciona, mas o login falhou: {e}")
+            return f"Chave válida e login feito como {self.usuario}."
+        return "Chave válida."
+
+    def buscar(self, video, info, idiomas):
+        """Devolve (opções, dados da obra)."""
+        video = Path(video)
+        params = dict(info)
+        params["languages"] = idiomas
+        try:
+            mh = hash_opensubtitles(video)
+            if mh:
+                params["moviehash"] = mh
+        except OSError:
+            pass
+
+        try:
+            resultados = self._req("GET", "/subtitles", params).get("data", [])
+        except ErroAPI as e:
+            # Busca por hash exige chave válida; sem ela, tenta só pelo nome.
+            if "moviehash" not in params or "403" not in str(e):
+                raise
+            params.pop("moviehash")
+            resultados = self._req("GET", "/subtitles", params).get("data", [])
+
+        # Se a busca com ano/hash não achou nada, tenta só pelo título.
+        if not resultados and ("year" in params or "moviehash" in params):
+            simples = {"query": info["query"], "languages": idiomas}
+            for k in ("season_number", "episode_number"):
+                if k in info:
+                    simples[k] = info[k]
+            resultados = self._req("GET", "/subtitles", simples).get("data", [])
+
+        pares = [(self._montar(item, video), item["attributes"]) for item in resultados
+                 if item.get("attributes", {}).get("files")]
+        pares.sort(key=lambda p: (p[0]["nivel"], p[0]["automatica"],
+                                  -p[0]["similaridade"], -(p[0]["downloads"] or 0)))
+        obra = self._obra(pares[0][1], info) if pares else {}
+        return [p[0] for p in pares], obra
+
+    @staticmethod
+    def _montar(item, video):
+        a = item["attributes"]
+        arquivo = a["files"][0]
+        release = a.get("release") or arquivo.get("file_name") or ""
+        opcao = nova_opcao(
+            "opensubtitles", arquivo["file_id"], release, a.get("language") or "",
+            [a.get("release"), arquivo.get("file_name")], video,
+            downloads=a.get("download_count") or 0,
+            nota=a.get("ratings") or 0,
+            automatica=bool(a.get("machine_translated") or a.get("ai_translated")),
+            surdos=bool(a.get("hearing_impaired")),
+            confiavel=bool(a.get("from_trusted")),
+            partes=len(a["files"]),
+            data=(a.get("upload_date") or "")[:10],
+            enviado_por=(a.get("uploader") or {}).get("name") or "",
+        )
+        if a.get("moviehash_match"):
+            opcao["nivel"] = 0          # legenda feita para este arquivo exato
+        return opcao
+
+    @staticmethod
+    def _obra(a, info):
+        """Pôster, título e identificadores (IMDb/TMDB) da obra do melhor resultado."""
+        links = a.get("related_links") or []
+        if isinstance(links, dict):
+            links = [links]
+        det = a.get("feature_details") or {}
+        serie = bool(det.get("parent_title"))
+        titulo = det.get("parent_title") or det.get("title") or ""
+        imdb = det.get("parent_imdb_id") if serie else det.get("imdb_id")
+        tmdb = det.get("parent_tmdb_id") if serie else det.get("tmdb_id")
+        # Só confia nos identificadores se o título bater com o nome do arquivo.
+        a_, b_ = normalizar(titulo), normalizar(info["query"])
+        parecido = bool(a_ and b_) and (a_ in b_ or b_ in a_ or
+                                        difflib.SequenceMatcher(None, a_, b_).ratio() >= 0.6)
+        ano_ok = serie or not info.get("year") or not det.get("year") or \
+            abs(int(det["year"]) - info["year"]) <= 1
+        return {
+            "poster": next((l.get("img_url") for l in links if l.get("img_url")), None),
+            "titulo": titulo,
+            "imdb_id": f"tt{int(imdb):07d}" if imdb else None,
+            "tmdb_id": int(tmdb) if tmdb else None,
+            "ids_confiaveis": parecido and ano_ok,
+        }
+
+    def obter(self, ref, video, info):
+        """Baixa a legenda. Devolve (conteúdo, extensão, extras)."""
+        if not self.api_key:
+            raise ErroAPI("Para baixar do OpenSubtitles é preciso informar a chave de API.")
+        aviso = None
+        if self.usuario and self.senha and not self.token:
+            try:
+                self.login()
+            except ErroAPI as e:
+                aviso = f"Não consegui entrar no OpenSubtitles com seu usuário ({e}). Baixando sem login."
+                self.senha = ""
+        r = self._req("POST", "/download", corpo={"file_id": int(ref)})
+        link = r.get("link")
+        if not link:
+            raise ErroAPI(r.get("message") or "O OpenSubtitles não retornou o link de download.")
+        status, _, conteudo = http(link, timeout=60)
+        if status >= 400:
+            raise ErroAPI(f"O link de download falhou (HTTP {status}).")
+        ext = os.path.splitext(r.get("file_name") or "")[1].lower()
+        return conteudo, ext if ext in EXTENSOES_LEGENDA else ".srt", {
+            "restantes": r.get("remaining"), "renova": r.get("reset_time"), "aviso": aviso}
+
+
+# ----------------------------------------------------------------------------
+# SubDL.com
+# ----------------------------------------------------------------------------
+
+class SubDL:
+    id = "subdl"
+    nome = "SubDL"
+    IDIOMAS = {"pt-br": "BR_PT", "pt-pt": "PT", "en": "EN", "es": "ES",
+               "fr": "FR", "it": "IT", "de": "DE", "ja": "JA"}
+    ROTULOS = {"BR_PT": "pt-BR", "PT": "pt-PT", "EN": "en", "ES": "es",
+               "FR": "fr", "IT": "it", "DE": "de", "JA": "ja"}
+
+    def __init__(self, api_key=""):
+        self.api_key = (api_key or "").strip()
+        self._ritmo = Ritmo(0.5)
+
+    def _req(self, params, tentativas=3):
+        params = dict(params, api_key=self.api_key)
+        url = "https://api.subdl.com/api/v1/subtitles?" + urllib.parse.urlencode(params)
+        for tentativa in range(tentativas):
+            self._ritmo.esperar()
+            status, _, dados = http(url)
+            r = _json(dados)
+            erro = str(r.get("error") or r.get("message") or "")
+            if status == 429 and "rate" in erro.lower() and tentativa < tentativas - 1:
+                time.sleep(4 * (tentativa + 1))
+                continue
+            if status == 403 or "not_authorized" in erro:
+                raise ErroCredencial("O SubDL não aceitou a chave de API.")
+            if status == 429:
+                raise ErroAPI("Limite de uso do SubDL atingido. Tente mais tarde.")
+            if r.get("status") is False or status >= 400:
+                if "can't find" in erro.lower() or "not found" in erro.lower():
+                    return {"subtitles": []}
+                raise ErroAPI(f"SubDL: {erro or 'HTTP ' + str(status)}"[:300])
+            return r
+
+    def testar(self):
+        if not self.api_key:
+            raise ErroAPI("Informe a chave de API.")
+        self._req({"film_name": "the matrix", "type": "movie", "languages": "EN", "subs_per_page": 1})
+        return "Chave válida."
+
+    def buscar(self, video, info, idiomas, obra=None):
+        codigos = [self.IDIOMAS[i] for i in idiomas.split(",") if i in self.IDIOMAS]
+        if not codigos:
+            return []
+        serie = "season_number" in info
+        # Atenção: o parâmetro "hi" não é usado de propósito. Ele filtra só as
+        # legendas para surdos; o campo "hi" já vem em cada resultado sem ele.
+        base = {"languages": ",".join(codigos), "subs_per_page": 30, "releases": 1,
+                "comment": 1, "type": "tv" if serie else "movie"}
+        if serie:
+            base["season_number"] = info["season_number"]
+            base["episode_number"] = info["episode_number"]
+        # O SubDL rejeita apóstrofos e pontuação no título: viram espaço.
+        titulo = re.sub(r"\s+", " ", re.sub(r"[^\w]+", " ", info["query"])).strip()
+
+        tentativas = []
+        if obra and obra.get("ids_confiaveis") and obra.get("imdb_id"):
+            tentativas.append(dict(base, imdb_id=obra["imdb_id"]))
+        if info.get("year"):
+            tentativas.append(dict(base, film_name=titulo, year=info["year"]))
+        tentativas.append(dict(base, film_name=titulo))
+
+        itens = tentar_buscas(tentativas, lambda params: self._req(params).get("subtitles") or [])
+        return [self._montar(item, video) for item in itens if item.get("url")]
+
+    def _montar(self, item, video):
+        versoes = [r for r in (item.get("releases") or []) if isinstance(r, str)]
+        release = item.get("release_name") or (versoes[0] if versoes else item.get("name")) or ""
+        codigo = str(item.get("language") or "").upper()
+        # O SubDL devolve o endereço já com "?api_key=...". A chave é retirada
+        # daqui (para não circular pela interface) e recolocada em obter().
+        return nova_opcao(
+            "subdl", item["url"].split("?")[0], release, self.ROTULOS.get(codigo, codigo.lower()),
+            [item.get("release_name"), item.get("name"), *versoes], video,
+            surdos=bool(item.get("hi")),
+            automatica=bool(item.get("ai_translated")),
+            pacote=bool(item.get("full_season")),
+            enviado_por=item.get("author") or "",
+        )
+
+    def obter(self, ref, video, info):
+        if not str(ref).startswith("/subtitle/"):
+            raise ErroAPI("SubDL: endereço de download inválido.")
+        self._ritmo.esperar()
+        url = "https://dl.subdl.com" + ref + "?" + urllib.parse.urlencode({"api_key": self.api_key})
+        status, cab, conteudo = http(url, timeout=60)
+        if status >= 400:
+            erro = str(_json(conteudo).get("error") or "")
+            if status == 429 and "rate" not in erro:
+                limite = cab.get("x-ratelimit-limit")
+                espera = cab.get("retry-after")
+                raise ErroAPI("Limite diário de downloads do SubDL atingido"
+                              + (f" ({limite} por dia)" if limite else "")
+                              + (f". Renova em cerca de {max(1, round(int(espera) / 3600))} h." if str(espera).isdigit() else "."))
+            if status == 429:
+                raise ErroAPI("O SubDL pediu para ir mais devagar. Aguarde um instante e tente de novo.")
+            raise ErroAPI(f"O SubDL recusou o download (HTTP {status}{' ' + erro if erro else ''}).")
+        dados, ext = desempacotar(conteudo, video, info, "SubDL")
+        restantes = cab.get("x-ratelimit-remaining")
+        return dados, ext or ".srt", {"restantes": int(restantes) if str(restantes).isdigit() else None}
+
+
+def desempacotar(conteudo, video, info, origem):
+    """Se o download veio compactado (zip ou rar), extrai a legenda que combina
+    com o vídeo. Devolve (bytes, extensão); extensão None se não era um pacote."""
+    if conteudo[:4] == b"Rar!":
+        return _extrair_rar(conteudo, video, info, origem)
+    if conteudo[:2] != b"PK" or not zipfile.is_zipfile(io.BytesIO(conteudo)):
+        return conteudo, None
+    try:
+        with zipfile.ZipFile(io.BytesIO(conteudo)) as z:
+            membro = escolher_no_zip(z.namelist(), video, info)
+            if not membro:
+                raise ErroAPI(f"O pacote do {origem} não contém legenda para este vídeo.")
+            return z.read(membro), os.path.splitext(membro)[1].lower()
+    except zipfile.BadZipFile:
+        raise ErroAPI(f"O arquivo compactado do {origem} veio corrompido.")
+
+
+def _extrair_rar(conteudo, video, info, origem):
+    """O Python não abre RAR sozinho; usa o tar.exe que vem no Windows 10/11."""
+    tar = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "tar.exe"
+    if not tar.exists():
+        raise ErroAPI("Esta legenda veio compactada em RAR e este Windows não tem como abri-la. Escolha outra opção.")
+    with tempfile.TemporaryDirectory(prefix="legendas_") as tmp:
+        arquivo = Path(tmp) / "pacote.rar"
+        saida = Path(tmp) / "conteudo"
+        saida.mkdir()
+        arquivo.write_bytes(conteudo)
+        try:
+            r = subprocess.run([str(tar), "-xf", str(arquivo), "-C", str(saida)], capture_output=True,
+                               timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.TimeoutExpired):
+            raise ErroAPI(f"Não consegui abrir o pacote RAR do {origem}.")
+        nomes = {str(p.relative_to(saida)).replace("\\", "/"): p for p in saida.rglob("*") if p.is_file()}
+        if not nomes:
+            raise ErroAPI(f"Não consegui abrir o pacote RAR do {origem}"
+                          + (" (protegido por senha)." if b"assphrase" in r.stderr or b"ncrypt" in r.stderr else "."))
+        membro = escolher_no_zip(list(nomes), video, info)
+        if not membro:
+            raise ErroAPI(f"O pacote do {origem} não contém legenda para este vídeo.")
+        return nomes[membro].read_bytes(), os.path.splitext(membro)[1].lower()
+
+
+def escolher_no_zip(nomes, video, info):
+    """Escolhe, dentro de um pacote, o arquivo de legenda que combina com o vídeo."""
+    legendas = [n for n in nomes if not n.endswith("/")
+                and os.path.splitext(n)[1].lower() in EXTENSOES_LEGENDA]
+    if not legendas:
+        return None
+    if "season_number" in info and len(legendas) > 1:
+        t, e = info["season_number"], info["episode_number"]
+        padrao = re.compile(rf"s0*{t}\W?e0*{e}(?!\d)|(?<!\d)0*{t}x0*{e}(?!\d)", re.I)
+        do_episodio = [n for n in legendas if padrao.search(os.path.basename(n))]
+        if do_episodio:
+            legendas = do_episodio
+        elif any(re.search(r"s\d+\W?e\d+|\d+x\d+", os.path.basename(n), re.I) for n in legendas):
+            return None                          # é um pacote de outros episódios
+    alvo = normalizar(Path(video).stem)
+    return max(legendas, key=lambda n: (
+        difflib.SequenceMatcher(None, alvo, normalizar(os.path.basename(n))).ratio(),
+        n.lower().endswith(".srt")))
+
+
+# ----------------------------------------------------------------------------
+# Legendas.net
+# ----------------------------------------------------------------------------
+
+class LegendasNet:
+    id = "legendasnet"
+    nome = "Legendas.net"
+    BASE = "https://legendas.net"
+
+    def __init__(self, email="", senha=""):
+        self.email = (email or "").strip()
+        self.senha = senha or ""
+        self.token = None
+        self._token_hora = 0.0
+        self.tipo_conta = None
+        self._ritmo_busca = Ritmo(2.1)       # limite: 30 buscas por minuto
+        self._ritmo_download = Ritmo(5.2)    # limite: 12 downloads por minuto
+        self._trava_login = threading.Lock()
+
+    def _login(self, forcar=False):
+        with self._trava_login:
+            # O token vale 1 hora; renova um pouco antes.
+            if self.token and not forcar and time.time() - self._token_hora < 50 * 60:
+                return
+            if not (self.email and self.senha):
+                raise ErroAPI("Informe e-mail e senha do Legendas.net.")
+            status, _, dados = http(f"{self.BASE}/api/v1/login", "POST",
+                                    corpo={"email": self.email, "password": self.senha})
+            r = _json(dados)
+            if status == 401:
+                msg = str(r.get("message") or "")
+                if "activated" in msg:
+                    raise ErroCredencial("Sua conta do Legendas.net ainda não foi ativada.")
+                raise ErroCredencial("O Legendas.net não aceitou o e-mail ou a senha.")
+            if status == 429:
+                raise ErroAPI("Muitas tentativas de login no Legendas.net. Aguarde um minuto.")
+            if status >= 400 or not r.get("access_token"):
+                raise ErroAPI(f"Legendas.net: falha no login (HTTP {status}).")
+            self.token = r["access_token"]
+            self._token_hora = time.time()
+            self.tipo_conta = str((r.get("user") or {}).get("user_type", ""))
+
+    def _get(self, caminho, params=None):
+        """GET autenticado. Devolve (status, cabeçalhos, bytes); refaz o login se o token venceu."""
+        url = self.BASE + caminho
+        if params:
+            url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+        for tentativa in range(2):
+            self._login(forcar=tentativa > 0)
+            status, cab, dados = http(url, cabecalhos={"Authorization": f"Bearer {self.token}"}, timeout=60)
+            if status != 401:
+                break
+        if status == 429:
+            raise ErroAPI("O Legendas.net pediu para ir mais devagar. Aguarde um minuto e tente de novo.")
+        return status, cab, dados
+
+    def testar(self):
+        self._login(forcar=True)
+        if self.tipo_conta == "0":
+            return "Login feito. Conta gratuita: 15 downloads por dia."
+        return "Login feito."
+
+    def buscar(self, video, info, idiomas, obra=None):
+        if not any(i.startswith("pt") for i in idiomas.split(",")):
+            return []                             # o site só tem legendas em português
+        serie = "season_number" in info
+        caminho, chave = ("/api/v1/search/tv", "tv_shows") if serie else ("/api/v1/search/movie", "movies")
+        extra = {"tv_season": info["season_number"], "tv_episode": info["episode_number"]} if serie else {}
+
+        tentativas = []
+        if obra and obra.get("ids_confiaveis") and obra.get("tmdb_id"):
+            tentativas.append(dict(extra, tmdb_id=obra["tmdb_id"]))
+        tentativas.append(dict(extra, name=info["query"]))
+
+        def buscar(params):
+            self._ritmo_busca.esperar()
+            status, _, dados = self._get(caminho, params)
+            r = _json(dados)
+            if status >= 400:
+                raise ErroAPI(f"Legendas.net: {r.get('error') or r.get('message') or r.get('msg') or 'HTTP ' + str(status)}"[:300])
+            itens = r.get(chave) or []
+            if "name" in params:
+                # A busca por nome do site é frouxa e traz outras obras: filtra.
+                itens = [i for i in itens if self._combina(i, info["query"])]
+            return itens
+
+        itens = tentar_buscas(tentativas, buscar)
+        return [nova_opcao("legendasnet", item["path"], item.get("release_name") or item.get("name"),
+                           "pt-BR", [item.get("release_name")], video,
+                           enviado_por=item.get("uploader") or "",
+                           # nas séries o site costuma ter o pacote da temporada (S01, sem E01)
+                           pacote=serie and bool(re.search(r"\bS\d{1,2}\b", item.get("release_name") or "", re.I)))
+                for item in itens if item.get("path")]
+
+    @staticmethod
+    def _combina(item, consulta):
+        q, nome, release = normalizar(consulta), normalizar(item.get("name")), normalizar(item.get("release_name"))
+        if not q:
+            return True
+        return bool(nome and (q in nome or nome in q or difflib.SequenceMatcher(None, q, nome).ratio() >= 0.6)) \
+            or q in release
+
+    def obter(self, ref, video, info):
+        if not str(ref).startswith("/api/"):
+            raise ErroAPI("Legendas.net: endereço de download inválido.")
+        self._ritmo_download.esperar()
+        status, cab, dados = self._get(ref)
+        tipo = (cab.get("Content-Type") or "").lower()
+        if status == 200 and not tipo.startswith("application/json"):
+            # Pode vir o .srt puro ou um pacote .zip/.rar (comum em temporadas).
+            conteudo, ext = desempacotar(dados, video, info, "Legendas.net")
+            if ext is None:
+                ext = os.path.splitext(urllib.parse.urlparse(ref).path)[1].lower()
+            return conteudo, ext if ext in EXTENSOES_LEGENDA else ".srt", {}
+        msg = str(_json(dados).get("message") or _json(dados).get("msg") or f"HTTP {status}")
+        if "limit" in msg.lower():
+            # O site responde 200 com um JSON quando a cota diária acaba.
+            raise ErroAPI("Limite diário de downloads do Legendas.net atingido (15 por dia na conta gratuita).")
+        raise ErroAPI(f"Legendas.net: não foi possível baixar ({msg}).")
+
+
+# ----------------------------------------------------------------------------
+# SubSource.net
+# ----------------------------------------------------------------------------
+
+class SubSource:
+    id = "subsource"
+    nome = "SubSource"
+    BASE = "https://api.subsource.net/api/v1"
+    IDIOMAS = {"pt-br": "brazilian_portuguese", "pt-pt": "portuguese", "en": "english", "es": "spanish",
+               "fr": "french", "it": "italian", "de": "german", "ja": "japanese"}
+    ROTULOS = {"brazilian_portuguese": "pt-BR", "portuguese": "pt-PT", "english": "en", "spanish": "es",
+               "french": "fr", "italian": "it", "german": "de", "japanese": "ja"}
+
+    def __init__(self, api_key=""):
+        self.api_key = (api_key or "").strip()
+        self._ritmo = Ritmo(1.05)            # chave gratuita: 60 requisições por minuto
+
+    def _get(self, caminho, params=None, bruto=False):
+        """GET com a chave no cabeçalho. Devolve o JSON, ou (cabeçalhos, bytes) com bruto=True."""
+        url = self.BASE + caminho + ("?" + urllib.parse.urlencode(params) if params else "")
+        for tentativa in range(2):
+            self._ritmo.esperar()
+            status, cab, dados = http(url, cabecalhos={"X-API-Key": self.api_key, "Accept": "application/json"},
+                                      timeout=60 if bruto else 30)
+            r = {} if (bruto and status < 400) else _json(dados)
+            if status == 429:
+                espera = r.get("retryAfter") if isinstance(r, dict) else None
+                if tentativa == 0 and isinstance(espera, (int, float)) and espera <= 20:
+                    time.sleep(espera + 0.5)       # limite por minuto: vale esperar e repetir
+                    continue
+                raise ErroAPI("Limite de uso do SubSource atingido. Tente de novo mais tarde.")
+            break
+        if status in (401, 403):
+            raise ErroCredencial("O SubSource não aceitou a chave de API.")
+        if status == 404:
+            return ({}, b"") if bruto else {}
+        if status >= 400 or (isinstance(r, dict) and r.get("success") is False):
+            msg = (r.get("message") or r.get("error") or f"HTTP {status}") if isinstance(r, dict) else f"HTTP {status}"
+            raise ErroAPI(f"SubSource: {msg}"[:300])
+        return (cab, dados) if bruto else r
+
+    def testar(self):
+        if not self.api_key:
+            raise ErroAPI("Informe a chave de API.")
+        self._get("/movies/search", {"searchType": "imdb", "imdb": "tt0133093"})
+        return "Chave válida."
+
+    def _achar_obra(self, info, obra):
+        """Descobre o identificador da obra no SubSource (por IMDb; se não der, pelo título)."""
+        serie = "season_number" in info
+        extra = {"season": info["season_number"]} if serie else {}
+        consulta = normalizar(info["query"])
+
+        def lista(r):
+            dados = r.get("data") if isinstance(r, dict) else None
+            return [d for d in dados if isinstance(d, dict) and d.get("movieId")] if isinstance(dados, list) else []
+
+        def ano_ok(d):
+            try:
+                return serie or not info.get("year") or abs(int(d.get("releaseYear")) - info["year"]) <= 1
+            except (TypeError, ValueError):
+                return True
+
+        def titulo_ok(d):
+            for t in (d.get("title"), d.get("alternateTitle")):
+                t = normalizar(t)
+                if t and (consulta in t or t in consulta or difflib.SequenceMatcher(None, consulta, t).ratio() >= 0.6):
+                    return True
+            return False
+
+        if obra and obra.get("ids_confiaveis") and obra.get("imdb_id"):
+            achados = lista(self._get("/movies/search", dict(extra, searchType="imdb", imdb=obra["imdb_id"])))
+            if achados:
+                return achados[0]["movieId"]
+        achados = lista(self._get("/movies/search", dict(extra, searchType="text", q=info["query"])))
+        bons = [d for d in achados if titulo_ok(d) and ano_ok(d)]
+        return bons[0]["movieId"] if bons else None
+
+    def buscar(self, video, info, idiomas, obra=None):
+        nomes = [self.IDIOMAS[i] for i in idiomas.split(",") if i in self.IDIOMAS]
+        if not nomes:
+            return []
+        obra_id = self._achar_obra(info, obra)
+        if not obra_id:
+            return []
+        serie = "season_number" in info
+        opcoes = []
+        for idioma in nomes:
+            params = {"movieId": obra_id, "language": idioma, "limit": 100}
+            if serie:
+                params["seasonNumber"] = info["season_number"]
+                params["episodeNumber"] = info["episode_number"]
+            dados = self._get("/subtitles", params).get("data")
+            for item in dados if isinstance(dados, list) else []:
+                if isinstance(item, dict) and item.get("subtitleId"):
+                    opcoes.append(self._montar(item, video, serie, idioma))
+        return opcoes
+
+    def _montar(self, item, video, serie, idioma):
+        versoes = item.get("releaseInfo")
+        if isinstance(versoes, str):
+            versoes = versoes.splitlines()
+        versoes = [v.strip() for v in versoes or [] if isinstance(v, str) and v.strip()]
+        release = versoes[0] if versoes else str(item.get("subtitleId"))
+        autor = next((c.get("displayname") for c in item.get("contributors") or []
+                      if isinstance(c, dict) and c.get("id") == item.get("uploaderId")), "")
+        codigo = str(item.get("language") or idioma).lower()
+        # pacote da temporada: o nome cita a temporada (S01) mas nenhum episódio (S01E01)
+        pacote = serie and not any(re.search(r"S\d{1,2}\W?E\d|\d{1,2}x\d{2}", v, re.I) for v in versoes) \
+            and any(re.search(r"\bS\d{1,2}\b|season|temporada|complete", v, re.I) for v in versoes)
+        return nova_opcao(
+            "subsource", str(item["subtitleId"]), release, self.ROTULOS.get(codigo, codigo), versoes, video,
+            surdos=bool(item.get("hearingImpaired")),
+            pacote=bool(pacote),
+            downloads=item.get("downloads") if isinstance(item.get("downloads"), int) else None,
+            enviado_por=autor or "",
+        )
+
+    def obter(self, ref, video, info):
+        if not str(ref).isdigit():
+            raise ErroAPI("SubSource: identificador de legenda inválido.")
+        cab, conteudo = self._get(f"/subtitles/{ref}/download", bruto=True)
+        if not conteudo:
+            raise ErroAPI("O SubSource não encontrou mais esta legenda. Busque de novo.")
+        dados, ext = desempacotar(conteudo, video, info, "SubSource")
+        return dados, ext or ".srt", {}
+
+
+# ----------------------------------------------------------------------------
+# Gestdown (acervo do Addic7ed; só séries; não exige conta)
+# ----------------------------------------------------------------------------
+
+class Gestdown:
+    id = "gestdown"
+    nome = "Gestdown"
+    BASE = "https://api.gestdown.info"
+    IDIOMAS = {"pt-br": "pt-br", "pt-pt": "pt", "en": "en", "es": "es",
+               "fr": "fr", "it": "it", "de": "de", "ja": "ja"}
+    ROTULOS = {"pt-br": "pt-BR", "pt": "pt-PT"}
+
+    def __init__(self):
+        self._ritmo = Ritmo(0.5)
+        self._series = {}                     # título pesquisado -> identificador da série
+
+    def _get(self, caminho):
+        """Devolve (status, bytes). O serviço responde 423 enquanto atualiza os dados de uma série."""
+        for tentativa in range(3):
+            self._ritmo.esperar()
+            status, _, dados = http(self.BASE + caminho)
+            if status == 423 and tentativa < 2:
+                time.sleep(6)
+                continue
+            break
+        if status == 423:
+            raise ErroAPI("O Gestdown está atualizando os dados desta série. Tente de novo em um minuto.")
+        if status == 429:
+            raise ErroAPI("O Gestdown pediu para ir mais devagar. Aguarde um instante e tente de novo.")
+        if status >= 500:
+            raise ErroAPI(f"O Gestdown está fora do ar (HTTP {status}).")
+        return status, dados
+
+    def testar(self):
+        status, dados = self._get("/shows/search/" + urllib.parse.quote("breaking bad"))
+        if status != 200 or not _json(dados).get("shows"):
+            raise ErroAPI(f"O Gestdown respondeu de forma inesperada (HTTP {status}).")
+        return "Serviço respondendo. Não precisa de conta."
+
+    def _achar_serie(self, info, obra):
+        consulta = info["query"]
+        if consulta in self._series:
+            return self._series[consulta]
+        status, dados = self._get("/shows/search/" + urllib.parse.quote(consulta))
+        series = _json(dados).get("shows") or [] if status == 200 else []
+        escolhida = None
+        tmdb = obra.get("tmdb_id") if obra and obra.get("ids_confiaveis") else None
+        if tmdb:
+            escolhida = next((s for s in series if s.get("tmdbId") == tmdb), None)
+        if not escolhida:
+            alvo = normalizar(consulta)
+            pontuadas = sorted(((difflib.SequenceMatcher(None, alvo, normalizar(s.get("name"))).ratio(), s)
+                                for s in series), key=lambda p: -p[0])
+            if pontuadas and pontuadas[0][0] >= 0.8:
+                escolhida = pontuadas[0][1]
+        self._series[consulta] = escolhida
+        return escolhida
+
+    def buscar(self, video, info, idiomas, obra=None):
+        if "season_number" not in info:
+            return []                             # o serviço só tem séries
+        codigos = [self.IDIOMAS[i] for i in idiomas.split(",") if i in self.IDIOMAS]
+        serie = self._achar_serie(info, obra) if codigos else None
+        if not serie:
+            return []
+        t, e = info["season_number"], info["episode_number"]
+        marca = f"S{t:02d}E{e:02d}"
+        opcoes = []
+        for codigo in codigos:
+            status, dados = self._get(f"/subtitles/get/{serie['id']}/{t}/{e}/{codigo}")
+            if status != 200:
+                continue
+            for item in _json(dados).get("matchingSubtitles") or []:
+                if not item.get("completed") or not item.get("downloadUri"):
+                    continue                      # tradução ainda incompleta
+                versoes = [v.strip(" .") for v in str(item.get("version") or "").split(",") if v.strip(" .")]
+                opcoes.append(nova_opcao(
+                    "gestdown", item["downloadUri"],
+                    f"{serie.get('name')} {marca}" + (f" · {', '.join(versoes)}" if versoes else ""),
+                    self.ROTULOS.get(codigo, codigo),
+                    [f"{serie.get('name')} {marca} {v}" for v in versoes] or [f"{serie.get('name')} {marca}"], video,
+                    surdos=bool(item.get("hearingImpaired")),
+                    downloads=item.get("downloadCount") if isinstance(item.get("downloadCount"), int) else None,
+                    data=str(item.get("discovered") or "")[:10],
+                    enviado_por="Addic7ed",
+                ))
+        return opcoes
+
+    def obter(self, ref, video, info):
+        if not str(ref).startswith("/subtitles/download/"):
+            raise ErroAPI("Gestdown: endereço de download inválido.")
+        status, dados = self._get(ref)
+        if status == 404:
+            raise ErroAPI("O Gestdown não encontrou mais esta legenda. Busque de novo.")
+        if status >= 400 or not dados:
+            raise ErroAPI(f"O Gestdown recusou o download (HTTP {status}).")
+        conteudo, ext = desempacotar(dados, video, info, "Gestdown")
+        return conteudo, ext or ".srt", {}
+
+
+# ----------------------------------------------------------------------------
+# Busca em todos os provedores
+# ----------------------------------------------------------------------------
+
+def criar_provedores(cfg):
+    """Monta os provedores ativos e configurados, na ordem de prioridade."""
+    c = {**PADROES, **cfg}
+    provedores = {}
+    if c["os_ativo"]:      # busca funciona sem chave; só o download exige
+        provedores["opensubtitles"] = OpenSubtitles(c["api_key"], c["usuario"], c["senha"])
+    if c["subdl_ativo"] and c["subdl_api_key"]:
+        provedores["subdl"] = SubDL(c["subdl_api_key"])
+    if c["subsource_ativo"] and c["subsource_api_key"]:
+        provedores["subsource"] = SubSource(c["subsource_api_key"])
+    if c["legendasnet_ativo"] and c["legendasnet_email"] and c["legendasnet_senha"]:
+        provedores["legendasnet"] = LegendasNet(c["legendasnet_email"], c["legendasnet_senha"])
+    if c["gestdown_ativo"]:
+        provedores["gestdown"] = Gestdown()
+    return provedores
+
+
+def buscar_em_um(provedor, video, idiomas, obra=None):
+    """Busca num único provedor. Devolve (opções, obra); a obra (pôster, título e
+    códigos IMDb/TMDB) só vem do OpenSubtitles e serve de pista para os demais."""
+    video = Path(video)
+    info = interpretar_nome(video.stem)
+    if provedor.id == "opensubtitles":
+        return provedor.buscar(video, info, idiomas)
+    return provedor.buscar(video, info, idiomas, obra), None
+
+
+def buscar_em_todos(provedores, video, idiomas):
+    """Busca nos provedores ativos. Devolve {"opcoes", "obra", "falhas"}.
+    O OpenSubtitles vai primeiro porque identifica a obra (IMDb/TMDB), o que
+    torna a busca nos outros mais precisa; os demais rodam em paralelo."""
+    video = Path(video)
+    info = interpretar_nome(video.stem)
+    opcoes, obra, falhas = [], {}, []
+
+    primeiro = provedores.get("opensubtitles")
+    if primeiro:
+        try:
+            achadas, obra = primeiro.buscar(video, info, idiomas)
+            opcoes += achadas
+        except ErroAPI as e:
+            falhas.append({"provedor": primeiro.id, "nome": primeiro.nome, "erro": str(e)})
+
+    trava = threading.Lock()
+
+    def rodar(p):
+        try:
+            achadas = p.buscar(video, info, idiomas, obra)
+            with trava:
+                opcoes.extend(achadas)
+        except ErroAPI as e:
+            with trava:
+                falhas.append({"provedor": p.id, "nome": p.nome, "erro": str(e)})
+        except Exception as e:  # noqa: BLE001 - um provedor com defeito não derruba os outros
+            with trava:
+                falhas.append({"provedor": p.id, "nome": p.nome, "erro": f"Erro inesperado: {e}"})
+
+    tarefas = [threading.Thread(target=rodar, args=(p,), daemon=True)
+               for pid, p in provedores.items() if pid != "opensubtitles"]
+    for t in tarefas:
+        t.start()
+    for t in tarefas:
+        t.join()
+
+    ordem = list(provedores)
+    opcoes.sort(key=lambda o: (o["nivel"], o["automatica"], -o["similaridade"],
+                               -(o["downloads"] or 0), ordem.index(o["provedor"])))
+    return {"opcoes": opcoes, "falhas": falhas,
+            "obra": {"poster": obra.get("poster"), "titulo": obra.get("titulo")}}
