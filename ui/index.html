@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subhound</title>
+<style>
+/* ───────────── Cores e base ───────────── */
+:root {
+  --bg: #0E1014; --surface: #15181F; --surface-2: #1C2029; --surface-3: #252A36;
+  --border: #262B36; --border-forte: #363D4D;
+  --text: #ECEEF3; --muted: #8E96A8; --fraco: #5F6778;
+  /* a cor de destaque é trocada pelas configurações (ver aplicarAparencia) */
+  --accent: #FFC53D; --accent-2: #FF9F1C; --accent-ink: #1B1400; --accent-texto: #FFC53D;
+  --accent-suave: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-sombra: color-mix(in srgb, var(--accent-2) 28%, transparent);
+  --brilho: color-mix(in srgb, var(--accent) 7%, transparent);
+  --verde: #3DD68C; --verde-suave: rgba(61,214,140,.13);
+  --azul: #6CB2FF; --azul-suave: rgba(108,178,255,.13);
+  --vermelho: #FF7A7A; --vermelho-suave: rgba(255,122,122,.12);
+  --sombra: 0 16px 48px rgba(0,0,0,.5);
+  color-scheme: dark;
+}
+:root[data-theme="claro"] {
+  --bg: #F4F5F8; --surface: #FFFFFF; --surface-2: #F1F3F7; --surface-3: #E7EAF0;
+  --border: #E2E5EC; --border-forte: #CCD1DC;
+  --text: #161920; --muted: #5C6475; --fraco: #8D94A4;
+  --accent-suave: color-mix(in srgb, var(--accent) 20%, transparent);
+  --brilho: color-mix(in srgb, var(--accent) 11%, transparent);
+  --verde: #0C8750; --verde-suave: rgba(12,135,80,.11);
+  --azul: #1B6AD0; --azul-suave: rgba(27,106,208,.10);
+  --vermelho: #CF3636; --vermelho-suave: rgba(207,54,54,.10);
+  --sombra: 0 16px 48px rgba(22,25,32,.16);
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--text); background: var(--bg);
+  overflow: hidden; user-select: none; cursor: default;
+  -webkit-font-smoothing: antialiased;
+  opacity: 0; transition: opacity .18s ease;
+}
+body.pronto { opacity: 1; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border-forte); border-radius: 10px;
+  border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--fraco); }
+.mono { font-family: "Cascadia Mono", "Cascadia Code", Consolas, monospace; font-size: 12px; }
+h1, h2, h3 { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+
+#app { height: 100%; display: flex; flex-direction: column;
+  background: radial-gradient(900px 380px at 12% -8%, var(--brilho), transparent 70%); }
+
+/* ───────────── Barra superior ───────────── */
+.topo { display: flex; align-items: center; gap: 10px; padding: 10px 16px 12px; flex: none; }
+.marca { display: flex; align-items: center; gap: 10px; margin-right: 6px; }
+.logo { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+  background: linear-gradient(140deg, var(--accent), var(--accent-2)); color: var(--accent-ink);
+  font-size: 19px; box-shadow: 0 4px 14px var(--accent-sombra); }
+/* a marca: cão farejador com o focinho nas linhas da legenda (mesmo desenho de docs/img/icon.svg) */
+.marca-svg { width: 100%; height: 100%; display: block; fill: currentColor; }
+.marca-svg .orelha { stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; }
+.marca-svg .olho { fill: var(--accent); }
+.marca-svg .linhas { fill: none; stroke: currentColor; stroke-width: 4.8; stroke-linecap: round; }
+.marca b { font: 600 16px "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.01em; }
+
+.pasta-chip { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px;
+  min-width: 0; max-width: 46vw; border-radius: 10px; background: var(--surface);
+  border: 1px solid var(--border); transition: border-color .15s, background .15s; }
+.pasta-chip:hover { border-color: var(--border-forte); background: var(--surface-2); }
+.pasta-chip > .ic:first-child { color: var(--accent-texto); font-size: 16px; }
+.pasta-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.pasta-chip bdi { direction: ltr; unicode-bidi: isolate; }
+.pasta-chip .seta { color: var(--muted); font-size: 14px; }
+.pasta-chip.vazia span { color: var(--muted); direction: ltr; }
+
+.alternar { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid var(--border); color: var(--muted); background: transparent;
+  transition: all .15s; white-space: nowrap; }
+.alternar:hover { border-color: var(--border-forte); color: var(--text); }
+.alternar[aria-pressed="true"] { color: var(--accent-texto); background: var(--accent-suave); border-color: transparent; }
+.espaco { flex: 1; }
+
+.cota { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 99px;
+  background: var(--verde-suave); color: var(--verde); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.cota.baixa { background: var(--vermelho-suave); color: var(--vermelho); }
+
+.seletor { position: relative; display: flex; align-items: center; height: 36px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border); flex: none; }
+.seletor:hover { border-color: var(--border-forte); }
+.seletor > .ic { position: absolute; left: 11px; color: var(--muted); font-size: 15px; pointer-events: none; }
+.seletor select { appearance: none; border: 0; background: transparent; height: 100%;
+  padding: 0 30px 0 34px; border-radius: 10px; cursor: pointer; outline-offset: 0; }
+.seletor .seta { left: auto; right: 10px; font-size: 14px; }
+.btn-icone { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+  font-size: 17px; color: var(--muted); transition: all .15s; }
+.btn-icone:hover { background: var(--surface-2); color: var(--text); }
+
+/* ───────────── Estrutura principal ───────────── */
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 37%) 1fr;
+  gap: 12px; padding: 0 16px 16px; }
+.painel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+main.so-heroi { display: block; }
+main.so-heroi .painel { display: none; }
+main:not(.so-heroi) #heroi { display: none; }
+
+/* ───────────── Botões ───────────── */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px;
+  padding: 0 16px; border-radius: 10px; font-weight: 600; white-space: nowrap;
+  transition: transform .08s, filter .15s, background .15s, border-color .15s; }
+.btn:active { transform: scale(.975); }
+.btn .ic { font-size: 16px; }
+.btn.primario { background: linear-gradient(180deg, var(--accent), var(--accent-2)); color: var(--accent-ink);
+  box-shadow: 0 4px 16px var(--accent-sombra), inset 0 1px 0 rgba(255,255,255,.35); }
+.btn.primario:hover { filter: brightness(1.07); }
+.btn.suave { background: var(--surface-2); border: 1px solid var(--border); }
+.btn.suave:hover { background: var(--surface-3); border-color: var(--border-forte); }
+.btn.fantasma { color: var(--muted); }
+.btn.fantasma:hover { background: var(--surface-2); color: var(--text); }
+.btn.pequeno { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 9px; }
+.btn.grande { height: 46px; padding: 0 24px; font-size: 15px; border-radius: 12px; }
+.btn[disabled] { opacity: .5; pointer-events: none; }
+.btn.feito { background: var(--verde-suave); color: var(--verde); pointer-events: none; }
+
+.giro { width: 1em; height: 1em; border-radius: 50%; border: 2px solid currentColor;
+  border-right-color: transparent; animation: girar .7s linear infinite; flex: none; display: inline-block; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ───────────── Lista de vídeos ───────────── */
+.lista-topo { padding: 12px 12px 8px; display: flex; flex-direction: column; gap: 10px; flex: none; }
+.campo-busca { position: relative; }
+.campo-busca .ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; }
+.campo-busca input { width: 100%; height: 36px; padding: 0 12px 0 36px; border-radius: 10px;
+  background: var(--surface-2); border: 1px solid transparent; outline: none; user-select: text; cursor: text; }
+.campo-busca input::placeholder { color: var(--fraco); }
+.campo-busca input:focus { border-color: var(--accent); background: var(--surface); }
+.abas, .segmento { display: flex; padding: 3px; gap: 2px; background: var(--surface-2); border-radius: 10px; }
+.aba, .segmento button { flex: 1; height: 30px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 500;
+  display: flex; align-items: center; justify-content: center; gap: 6px; transition: all .15s; white-space: nowrap; }
+.aba:hover, .segmento button:hover { color: var(--text); }
+.aba[aria-selected="true"], .segmento button[aria-pressed="true"] { background: var(--surface); color: var(--text);
+  font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+:root[data-theme="escuro"] .aba[aria-selected="true"],
+:root[data-theme="escuro"] .segmento button[aria-pressed="true"] { background: var(--surface-3); }
+.aba i { font-style: normal; font-size: 11.5px; padding: 0 6px; border-radius: 99px;
+  background: var(--border); color: var(--muted); line-height: 17px; }
+.aba[aria-selected="true"] i { background: var(--accent-suave); color: var(--accent-texto); }
+
+.videos { list-style: none; padding: 2px 8px 8px; overflow-y: auto; flex: 1; min-height: 0; }
+.video { display: flex; gap: 12px; padding: 9px; border-radius: 12px; cursor: pointer;
+  border: 1px solid transparent; position: relative; transition: background .12s; }
+.video:hover { background: var(--surface-2); }
+.video.sel { background: var(--accent-suave); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.capa { flex: none; border-radius: 7px; overflow: hidden; position: relative; display: grid; place-items: center;
+  color: rgba(255,255,255,.82); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.capa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.video .capa { width: 42px; height: 60px; font-size: 18px; }
+.video .info { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.video .titulo { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.video .titulo em { font-style: normal; font-weight: 500; color: var(--muted); margin-left: 5px; font-size: 13px; }
+.video .arquivo { color: var(--fraco); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+.video .selos { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+
+.selo { display: inline-flex; align-items: center; gap: 5px; height: 21px; padding: 0 8px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--surface-3); color: var(--muted); }
+.selo .ic { font-size: 12px; stroke-width: 2.6; }
+.selo.verde { background: var(--verde-suave); color: var(--verde); }
+.selo.azul { background: var(--azul-suave); color: var(--azul); }
+.selo.ambar { background: var(--accent-suave); color: var(--accent-texto); }
+.selo.vermelho { background: var(--vermelho-suave); color: var(--vermelho); }
+.selo.neutro::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; }
+
+.lista-vazia { padding: 40px 20px; text-align: center; color: var(--muted); }
+.lista-rodape { padding: 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; flex: none; }
+.lista-rodape .btn { flex: 1; min-width: 0; padding: 0 8px; font-size: 13.5px; gap: 7px; }
+.lote { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lote .linha { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.lote .linha .texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lote .giro { color: var(--accent-texto); font-size: 15px; }
+.barra { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.barra div { height: 100%; border-radius: 99px; transition: width .25s ease;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+
+/* ───────────── Painel de detalhe ───────────── */
+.cabecalho { position: relative; padding: 20px 22px; display: flex; gap: 18px; align-items: flex-end;
+  border-bottom: 1px solid var(--border); overflow: hidden; flex: none; }
+.cabecalho .fundo { position: absolute; inset: -40px; background-size: cover; background-position: center 30%;
+  filter: blur(42px) saturate(1.5); opacity: .32; }
+:root[data-theme="claro"] .cabecalho .fundo { opacity: .22; }
+.cabecalho > :not(.fundo) { position: relative; }
+.cabecalho .capa { width: 86px; height: 126px; border-radius: 10px; font-size: 32px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.cabecalho .dados { flex: 1; min-width: 0; }
+.cabecalho h1 { font-weight: 650; font-size: 24px; line-height: 1.15; letter-spacing: -.02em;
+  overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cabecalho .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.cabecalho .meta .selo { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font-weight: 500; }
+.cabecalho .nome-arquivo { display: flex; align-items: center; gap: 4px; margin-top: 10px; color: var(--muted); min-width: 0; }
+.cabecalho .nome-arquivo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; cursor: text; }
+.cabecalho .nome-arquivo .btn-icone { width: 26px; height: 26px; font-size: 14px; border-radius: 7px; flex: none; }
+
+.corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 18px; }
+.corpo-titulo { display: flex; align-items: center; gap: 10px; margin: 0 4px 10px; }
+.corpo-titulo h2 { font-weight: 600; font-size: 15px; flex: 1; }
+.corpo-titulo h2 small { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 6px; }
+.filtros-prov { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px 12px; }
+.filtro-prov { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border-radius: 99px;
+  border: 1px solid var(--border); color: var(--muted); font-size: 12.5px; font-weight: 500; transition: all .15s; }
+.filtro-prov:hover { border-color: var(--border-forte); color: var(--text); }
+.filtro-prov[aria-pressed="true"] { background: var(--surface-3); border-color: transparent; color: var(--text); font-weight: 600; }
+.filtro-prov i { font-style: normal; color: var(--muted); font-weight: 500; }
+.filtro-prov.pendente { border-style: dashed; cursor: default; }
+.filtro-prov.pendente:hover { border-color: var(--border); color: var(--muted); }
+.filtro-prov .giro { font-size: 11px; color: var(--pc); }
+.filtro-prov.vazio:not([aria-pressed="true"]) .ponto { opacity: .45; }
+.filtro-prov i.falha { color: var(--vermelho); font-weight: 700; }
+.estado.curto { height: auto; padding: 44px 30px 30px; }
+.ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--pc, var(--muted)); flex: none; }
+.aviso-prov { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; padding: 9px 12px; border-radius: 11px;
+  background: var(--vermelho-suave); color: var(--vermelho); font-size: 12.5px; }
+.aviso-prov span { flex: 1; min-width: 0; user-select: text; }
+.aviso-prov .ic { font-size: 15px; }
+.aviso-prov button { color: inherit; font-weight: 600; text-decoration: underline; white-space: nowrap; }
+.ocultas { color: var(--fraco); font-size: 12.5px; text-align: center; padding: 6px 0 2px; }
+
+.opcao { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 13px;
+  border: 1px solid var(--border); background: var(--surface); margin-bottom: 8px; transition: border-color .15s, background .15s; }
+.opcao:hover { border-color: var(--border-forte); background: var(--surface-2); }
+.opcao.n0 { border-color: color-mix(in srgb, var(--verde) 40%, var(--border)); background: linear-gradient(90deg, var(--verde-suave), transparent 55%), var(--surface); }
+.opcao.n1 { border-color: color-mix(in srgb, var(--azul) 40%, var(--border)); background: linear-gradient(90deg, var(--azul-suave), transparent 55%), var(--surface); }
+.medalha { width: 42px; height: 42px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 20px; }
+.n0 .medalha { background: var(--verde); color: var(--bg); }
+.n1 .medalha { background: var(--azul); color: var(--bg); }
+.medalha .ic { stroke-width: 2.6; }
+.anel { width: 42px; height: 42px; flex: none; }
+.anel circle { fill: none; stroke-width: 3.5; }
+.anel .trilho { stroke: var(--surface-3); }
+.anel .valor { stroke: var(--accent); stroke-linecap: round; }
+.anel.medio .valor { stroke: var(--azul); }
+.anel.fraco .valor { stroke: var(--fraco); }
+.anel text { fill: var(--text); font: 600 11.5px "Segoe UI", sans-serif; }
+.opcao .txt { flex: 1; min-width: 0; }
+.opcao .rotulo { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px; margin-bottom: 2px; color: var(--muted); }
+.n0 .rotulo { color: var(--verde); } .n1 .rotulo { color: var(--azul); }
+.rotulo .rec { color: var(--accent-texto); display: inline-flex; align-items: center; gap: 4px; }
+.rotulo .rec .ic { fill: currentColor; font-size: 10px; }
+.opcao .release { font-weight: 600; font-size: 13.5px; word-break: break-word; user-select: text; cursor: text; }
+.opcao .fichas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.ficha { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ficha .ic { font-size: 13px; }
+.ficha.verde { color: var(--verde); } .ficha.alerta { color: var(--accent-texto); }
+.ficha.estrela .ic { fill: currentColor; }
+.prov { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border-radius: 6px; font-size: 11.5px;
+  font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--pc) 16%, transparent);
+  color: color-mix(in srgb, var(--pc) 72%, var(--text)); }
+
+/* no tema claro, as cores claras de provedor (verde, amarelo, azul claro) precisam de texto mais escuro */
+:root[data-theme="claro"] .prov, :root[data-theme="claro"] .prov-card .sigla {
+  background: color-mix(in srgb, var(--pc) 24%, transparent); color: color-mix(in srgb, var(--pc) 36%, var(--text)); }
+
+.estado { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 8px; padding: 30px; color: var(--muted); }
+.estado .bolha { width: 68px; height: 68px; border-radius: 22px; display: grid; place-items: center; font-size: 30px;
+  background: var(--accent-suave); color: var(--accent-texto); margin-bottom: 8px; }
+.estado .bolha.vermelho { background: var(--vermelho-suave); color: var(--vermelho); }
+.estado h3 { font-weight: 600; font-size: 17px; color: var(--text); }
+.estado p { max-width: 400px; user-select: text; }
+.estado .btn { margin-top: 12px; }
+
+.esqueleto { height: 68px; border-radius: 13px; margin-bottom: 8px;
+  background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%);
+  background-size: 300% 100%; animation: brilhar 1.3s linear infinite; }
+@keyframes brilhar { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+/* ───────────── Tela inicial ───────────── */
+#heroi { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 10px; padding-bottom: 6vh; }
+#heroi .arte { position: relative; width: 132px; height: 132px; margin-bottom: 18px; }
+#heroi .arte .tela { position: absolute; inset: 0; border-radius: 34px; display: grid; place-items: center; font-size: 68px;
+  background: linear-gradient(140deg, var(--accent), var(--accent-2)); color: var(--accent-ink);
+  box-shadow: 0 24px 70px var(--accent-sombra); }
+#heroi .arte .tela .ic { stroke-width: 1.9; }
+#heroi h2 { font-weight: 650; font-size: 28px; letter-spacing: -.02em; }
+#heroi p { color: var(--muted); max-width: 440px; font-size: 15px; }
+#heroi .btn { margin-top: 16px; }
+#heroi .passos { display: flex; gap: 26px; margin-top: 34px; color: var(--muted); font-size: 13px; }
+#heroi .passos div { display: flex; align-items: center; gap: 8px; }
+#heroi .passos .ic { color: var(--accent-texto); font-size: 17px; }
+
+/* ───────────── Avisos e janelas ───────────── */
+#avisos { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 30; align-items: flex-end; }
+.aviso { display: flex; gap: 11px; align-items: flex-start; max-width: 420px; padding: 12px 14px; border-radius: 13px;
+  background: var(--surface-2); border: 1px solid var(--border-forte); box-shadow: var(--sombra);
+  animation: subir .22s ease; user-select: text; }
+.aviso .ic { font-size: 18px; margin-top: 1px; color: var(--azul); }
+.aviso.ok .ic { color: var(--verde); } .aviso.erro .ic { color: var(--vermelho); }
+.aviso.saindo { opacity: 0; transform: translateY(6px); transition: all .2s; }
+@keyframes subir { from { opacity: 0; transform: translateY(10px); } }
+
+#fundo-modal { position: fixed; inset: 0; background: rgba(5,6,9,.62); backdrop-filter: blur(5px);
+  display: grid; place-items: center; z-index: 20; animation: aparecer .15s ease; }
+@keyframes aparecer { from { opacity: 0; } }
+.modal { width: min(500px, 92vw); background: var(--surface); border: 1px solid var(--border-forte);
+  border-radius: 18px; box-shadow: var(--sombra); padding: 22px; animation: subir .2s ease; }
+.modal h2 { font-weight: 650; font-size: 19px; display: flex; align-items: center; gap: 10px; }
+.modal h2 .ic { color: var(--accent-texto); font-size: 21px; }
+.modal > p { color: var(--muted); margin-top: 6px; }
+.campo { margin-top: 12px; }
+.campo label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; }
+.campo label small { color: var(--muted); font-weight: 400; }
+.campo .entrada { position: relative; }
+.campo .entrada > .ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; }
+.campo input { width: 100%; height: 38px; padding: 0 40px 0 36px; border-radius: 10px; background: var(--surface-2);
+  border: 1px solid var(--border); outline: none; user-select: text; cursor: text; }
+.campo input:focus { border-color: var(--accent); }
+.campo .olho { position: absolute; right: 4px; top: 3px; width: 32px; height: 32px; }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.duas .campo { margin-top: 0; }
+.nota { color: var(--fraco); font-size: 12px; margin-top: 14px; overflow-wrap: anywhere; user-select: text; }
+.modal-acoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.escolha { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 14px;
+  border-radius: 13px; border: 1px solid var(--border); background: var(--surface-2); margin-top: 10px; transition: all .15s; }
+.escolha:hover { border-color: var(--accent); background: var(--accent-suave); }
+.escolha .medalha { background: var(--surface-3); color: var(--accent-texto); }
+.escolha.n0 .medalha { background: var(--verde); color: var(--bg); }
+.escolha b { display: block; } .escolha span { color: var(--muted); font-size: 12.5px; }
+.escolha[disabled] { opacity: .45; pointer-events: none; }
+
+/* ───────────── Configurações ───────────── */
+.modal.grande { width: min(860px, 95vw); height: min(640px, 92vh); padding: 0; overflow: hidden;
+  display: grid; grid-template-columns: 196px 1fr; grid-template-rows: 1fr auto; }
+.cfg-nav { grid-row: 1 / 3; background: var(--surface-2); border-right: 1px solid var(--border);
+  padding: 20px 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.cfg-nav h2 { font-size: 16px; padding: 0 10px 14px; }
+.cfg-nav button { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 9px;
+  color: var(--muted); font-weight: 500; text-align: left; transition: all .15s; }
+.cfg-nav button .ic { font-size: 16px; }
+.cfg-nav button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.cfg-nav button[aria-selected="true"] { background: var(--accent-suave); color: var(--accent-texto); font-weight: 600; }
+.cfg-nav .versao { margin-top: auto; padding: 0 10px; font-size: 11.5px; color: var(--fraco); }
+.cfg-corpo { overflow-y: auto; padding: 22px 24px 10px; min-height: 0; }
+.cfg-corpo h3 { font-weight: 650; font-size: 19px; }
+.cfg-corpo h3 + p { color: var(--muted); margin: 4px 0 16px; }
+.cfg-rodape { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--border); }
+.alerta-cfg { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--accent-suave); color: var(--accent-texto); font-weight: 500; }
+
+.ajuste { display: flex; align-items: center; gap: 18px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.ajuste:last-of-type { border-bottom: 0; }
+.ajuste .rot { flex: 1; min-width: 0; }
+.ajuste .rot b { display: block; font-weight: 600; }
+.ajuste .rot span { color: var(--muted); font-size: 12.5px; }
+.ajuste .segmento { flex: none; }
+.ajuste .segmento button { flex: none; padding: 0 13px; }
+.liga { width: 42px; height: 24px; border-radius: 99px; background: var(--surface-3); border: 1px solid var(--border-forte);
+  position: relative; flex: none; transition: background .15s, border-color .15s; }
+.liga::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--muted); transition: left .15s, background .15s; }
+.liga[aria-checked="true"] { background: var(--accent); border-color: transparent; }
+.liga[aria-checked="true"]::after { left: 20px; background: var(--accent-ink); }
+.cores { display: flex; gap: 10px; flex: none; }
+.cores button { width: 26px; height: 26px; border-radius: 50%; background: var(--c); transition: transform .1s; }
+.cores button:hover { transform: scale(1.1); }
+.cores button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+
+.prov-card { border: 1px solid var(--border); border-radius: 14px; margin-bottom: 12px; }
+.prov-card .cab { display: flex; gap: 12px; align-items: center; padding: 14px; }
+.prov-card .sigla { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; font-size: 13px;
+  flex: none; background: color-mix(in srgb, var(--pc) 18%, transparent); color: color-mix(in srgb, var(--pc) 72%, var(--text)); }
+.prov-card .cab .rot { flex: 1; min-width: 0; }
+.prov-card .cab .rot b { display: flex; align-items: center; gap: 8px; }
+.prov-card .cab .rot span { color: var(--muted); font-size: 12.5px; }
+.prov-card .dentro { padding: 0 14px 14px; }
+.prov-card.desligado .dentro { display: none; }
+.prov-card.desligado .sigla { filter: grayscale(1); opacity: .6; }
+.prov-card .dentro > :first-child { margin-top: 0; }
+.prov-card .dentro > .prov-acoes:first-child { margin-top: 0; }
+.prov-acoes { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.teste { flex: 1; min-width: 0; font-size: 12.5px; display: flex; gap: 6px; align-items: center; color: var(--muted); user-select: text; }
+.teste.ok { color: var(--verde); } .teste.erro { color: var(--vermelho); }
+.teste .ic { font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topo">
+    <div class="marca"><div class="logo"><svg class="marca-svg" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(-.5 -4) rotate(7 30 28)"><path d="M13 41 C9 31 11 15 25 12 C32 10.5 38 14 40 20 L53 22.5 C56.5 22 59.5 24.5 59 28 C58.8 30 57.5 31 56.5 31.5 C57.5 35 55 39.5 50 39.5 C46 39.5 44 37.5 41 38 C36 39 33 44 27 45.5 C21 47 15 46 13 41 Z"/><path class="orelha" d="M21 17 C13 19 6 31 8.5 45 C9.5 51.5 16 53 19.5 47.5 C24 40 27 29 28 21 C28.3 17 24.5 15 21 17 Z"/><circle class="olho" cx="35" cy="21.3" r="1.9"/></g><path class="linhas" d="M29 49 H54.5 M29 56.6 H43"/></svg></div><b>Subhound</b></div>
+    <button class="pasta-chip vazia" id="btnPasta" title="Escolher a pasta dos vídeos">
+      <i data-ic="pasta"></i><span id="txtPasta">Escolher pasta…</span><i class="seta" data-ic="seta"></i>
+    </button>
+    <button class="alternar" id="btnSub" aria-pressed="true" title="Procurar vídeos também dentro das subpastas">
+      <i data-ic="camadas"></i>Subpastas
+    </button>
+    <div class="espaco"></div>
+    <div class="cota" id="cota" hidden></div>
+    <label class="seletor" title="Idioma das legendas">
+      <i data-ic="globo"></i><select id="selIdioma"></select><i class="seta" data-ic="seta"></i>
+    </label>
+    <button class="btn-icone" id="btnTema" title="Alternar tema claro/escuro"></button>
+    <button class="btn-icone" id="btnConfig" title="Configurações"><i data-ic="engrenagem"></i></button>
+  </header>
+
+  <main id="principal" class="so-heroi">
+    <div id="heroi"></div>
+    <aside class="painel">
+      <div class="lista-topo">
+        <div class="campo-busca"><i data-ic="lupa"></i><input id="filtroTexto" placeholder="Filtrar vídeos" spellcheck="false"></div>
+        <div class="abas" id="abas" role="tablist"></div>
+      </div>
+      <ul class="videos" id="videos"></ul>
+      <div class="lista-rodape" id="rodape"></div>
+    </aside>
+    <section class="painel" id="detalhe"></section>
+  </main>
+</div>
+<div id="avisos"></div>
+<div id="fundo-modal" hidden></div>
+
+<script>
+/* ───────────── Ícones (traço, estilo Lucide) ───────────── */
+const ICONES = {
+  legenda: '<rect width="18" height="14" x="3" y="5" rx="2.5"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/>',
+  pasta: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  seta: '<path d="m6 9 6 6 6-6"/>',
+  camadas: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  globo: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  lua: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  chave: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+  engrenagem: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  lupa: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  baixar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  certo: '<path d="M20 6 9 17l-5-5"/>',
+  fechar: '<path d="M18 6 6 18M6 6l12 12"/>',
+  filme: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4"/>',
+  tv: '<rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/>',
+  escudo: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  estrela: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+  alvo: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  igual: '<path d="M5 9h14M5 15h14"/>',
+  abrir: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  olho: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  alerta: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  raio: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  mudo: '<path d="M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/>',
+  atualizar: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  usuario: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  cadeado: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  disco: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/>',
+  email: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-10 6L2 7"/>',
+  nuvem: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  paleta: '<circle cx="13.5" cy="6.5" r=".6"/><circle cx="17.5" cy="10.5" r=".6"/><circle cx="8.5" cy="7.5" r=".6"/><circle cx="6.5" cy="12.5" r=".6"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C22 6.01 17.46 2 12 2z"/>',
+  caixa: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
+};
+const MARCA = '<svg class="marca-svg" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(-.5 -4) rotate(7 30 28)"><path d="M13 41 C9 31 11 15 25 12 C32 10.5 38 14 40 20 L53 22.5 C56.5 22 59.5 24.5 59 28 C58.8 30 57.5 31 56.5 31.5 C57.5 35 55 39.5 50 39.5 C46 39.5 44 37.5 41 38 C36 39 33 44 27 45.5 C21 47 15 46 13 41 Z"/><path class="orelha" d="M21 17 C13 19 6 31 8.5 45 C9.5 51.5 16 53 19.5 47.5 C24 40 27 29 28 21 C28.3 17 24.5 15 21 17 Z"/><circle class="olho" cx="35" cy="21.3" r="1.9"/></g><path class="linhas" d="M29 49 H54.5 M29 56.6 H43"/></svg>';
+const ic = n => `<svg class="ic" viewBox="0 0 24 24">${ICONES[n] || ''}</svg>`;
+document.querySelectorAll('[data-ic]').forEach(el => {
+  if (el.tagName === 'I') el.outerHTML = ic(el.dataset.ic).replace('class="ic"', `class="ic ${el.className}"`);
+  else el.innerHTML = ic(el.dataset.ic);
+});
+
+/* ───────────── Dados fixos ───────────── */
+const IDIOMAS = [['pt-br', 'Português (Brasil)'], ['pt-pt', 'Português (Portugal)'], ['en', 'Inglês'], ['es', 'Espanhol'],
+  ['fr', 'Francês'], ['it', 'Italiano'], ['de', 'Alemão'], ['ja', 'Japonês'], ['pt-br,en', 'Português + Inglês']];
+const PROVEDORES = {
+  opensubtitles: { nome: 'OpenSubtitles', sigla: 'OS', cor: '#86EFAC',
+    desc: 'O maior acervo. É o único que reconhece o arquivo exato do vídeo.' },
+  subdl: { nome: 'SubDL', sigla: 'SD', cor: '#FACC15',
+    desc: 'Acervo grande, enviado pela comunidade. As legendas vêm compactadas e o programa extrai a certa.' },
+  subsource: { nome: 'SubSource', sigla: 'SS', cor: '#2DD4BF',
+    desc: 'Filmes e séries em vários idiomas, com acervo grande enviado pela comunidade.' },
+  legendasnet: { nome: 'Legendas.net', sigla: 'LN', cor: '#2563EB',
+    desc: 'Site brasileiro, só com legendas em português. A conta gratuita permite 15 downloads por dia.' },
+  gestdown: { nome: 'Gestdown', sigla: 'GD', cor: '#7DD3FC',
+    desc: 'Acervo do Addic7ed. Só tem legendas de séries e não precisa de conta.' },
+};
+const DESTAQUES = {
+  ambar: { nome: 'Âmbar', a: '#FFC53D', b: '#FF9F1C', tinta: '#1B1400', claro: '#946200' },
+  coral: { nome: 'Coral', a: '#FF8F6B', b: '#F4623A', tinta: '#2A0B02', claro: '#B8421E' },
+  vermelho: { nome: 'Vermelho', a: '#FF6B6B', b: '#EF4444', tinta: '#2B0606', claro: '#C62828' },
+  rosa: { nome: 'Rosa', a: '#FF7EB6', b: '#F4488F', tinta: '#2B0514', claro: '#B81E63' },
+  roxo: { nome: 'Roxo', a: '#B69CFF', b: '#8B5CF6', tinta: '#16083A', claro: '#6235C9' },
+  azul: { nome: 'Azul', a: '#5AA9FF', b: '#3B82F6', tinta: '#04162E', claro: '#1B5FC0' },
+  turquesa: { nome: 'Turquesa', a: '#4FD8D0', b: '#14B8A6', tinta: '#032320', claro: '#0B7A70' },
+  verde: { nome: 'Verde', a: '#4ADE80', b: '#22C55E', tinta: '#04220F', claro: '#0B7A3B' },
+};
+// Opções que a tela de configurações grava (as demais são gravadas na hora em que mudam).
+const CHAVES_CONTA = ['os_ativo', 'api_key', 'usuario', 'senha', 'subdl_ativo', 'subdl_api_key',
+  'legendasnet_ativo', 'legendasnet_email', 'legendasnet_senha', 'subsource_ativo', 'subsource_api_key', 'gestdown_ativo'];
+const CHAVES_CFG = [...CHAVES_CONTA, 'idioma', 'subpastas', 'tema', 'destaque', 'posters',
+  'ocultar_automaticas', 'ocultar_surdos', 'idioma_no_nome', 'substituir'];
+
+/* ───────────── Utilitários ───────────── */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nomeIdioma = c => (IDIOMAS.find(i => i[0] === c) || [c, c])[1];
+const opcoesIdioma = atual => (IDIOMAS.some(i => i[0] === atual) ? IDIOMAS : [...IDIOMAS, [atual, atual]])
+  .map(([c, n]) => `<option value="${esc(c)}"${c === atual ? ' selected' : ''}>${esc(n)}</option>`).join('');
+
+function numero(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' mi';
+  if (n >= 1e4) return Math.round(n / 1e3) + ' mil';
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace('.', ',') + ' mil';
+  return String(n);
+}
+function tamanho(b) {
+  if (!b) return '';
+  if (b >= 1073741824) return (b / 1073741824).toFixed(2).replace('.', ',') + ' GB';
+  return Math.max(1, Math.round(b / 1048576)) + ' MB';
+}
+function episodio(v) {
+  if (v.temporada == null) return '';
+  return `T${String(v.temporada).padStart(2, '0')} · E${String(v.episodio).padStart(2, '0')}`;
+}
+function capa(v) {
+  let h = 0;
+  for (const c of v.titulo) h = (h * 31 + c.charCodeAt(0)) % 360;
+  const img = v.poster && S.cfg.posters ? `<img src="${esc(v.poster)}" alt="" onerror="this.remove()">` : '';
+  return `<div class="capa" style="background:linear-gradient(140deg,hsl(${h} 58% 40%),hsl(${(h + 50) % 360} 62% 20%))">${ic(v.temporada != null ? 'tv' : 'filme')}${img}</div>`;
+}
+const chipProvedor = id => {
+  const p = PROVEDORES[id] || { nome: id, cor: '#888' };
+  return `<span class="prov" style="--pc:${p.cor}"><span class="ponto"></span>${esc(p.nome)}</span>`;
+};
+async function chamar(nome, ...args) {
+  try { return await window.pywebview.api[nome](...args); }
+  catch (e) { return { ok: false, erro: String(e && e.message || e) }; }
+}
+function explicar(erro) {
+  erro = String(erro || 'Erro desconhecido');
+  // os erros do OpenSubtitles chegam crus ("HTTP 406: ..."); os dos outros provedores já vêm explicados
+  if (/^HTTP 40[13]/.test(erro)) return 'O OpenSubtitles recusou o acesso. Confira sua chave de API. (' + erro + ')';
+  if (/^HTTP 406|allowed \d+ subtitles|quota/i.test(erro)) return 'Você atingiu o limite de downloads de hoje no OpenSubtitles. (' + erro + ')';
+  return erro;
+}
+const erroDeLimite = erro => /HTTP 406|allowed|quota|limite di/i.test(erro || '');
+
+function avisar(tipo, texto, ms = 5500) {
+  const el = document.createElement('div');
+  el.className = 'aviso ' + tipo;
+  el.innerHTML = ic(tipo === 'ok' ? 'certo' : tipo === 'erro' ? 'alerta' : 'info') + `<div>${esc(texto)}</div>`;
+  $('#avisos').append(el);
+  setTimeout(() => { el.classList.add('saindo'); setTimeout(() => el.remove(), 220); }, ms);
+}
+
+/* ───────────── Estado ───────────── */
+const S = { cfg: null, provIds: null, videos: [], sel: null, manter: null, filtro: 'todos', provFiltro: 'todos',
+  texto: '', lote: null, cota: null, lendo: false, pastaErro: null };
+const selecionado = () => S.videos.find(v => v.i === S.sel) || null;
+const algumProvedorPronto = () => !!(S.cfg.os_ativo || S.cfg.gestdown_ativo ||
+  (S.cfg.subdl_ativo && S.cfg.subdl_api_key) ||
+  (S.cfg.subsource_ativo && S.cfg.subsource_api_key) ||
+  (S.cfg.legendasnet_ativo && S.cfg.legendasnet_email && S.cfg.legendasnet_senha));
+const algumaCredencial = () => !!(S.cfg.api_key || S.cfg.subdl_api_key || S.cfg.subsource_api_key || S.cfg.legendasnet_email);
+
+function visiveis() {
+  const t = S.texto.trim().toLowerCase();
+  return S.videos.filter(v =>
+    // um vídeo recém-baixado continua na lista (S.manter) até o usuário escolher outro
+    (S.filtro === 'todos' || v.i === S.manter || (S.filtro === 'sem') === !v.tem_legenda) &&
+    (!t || v.nome.toLowerCase().includes(t) || v.titulo.toLowerCase().includes(t)));
+}
+// Aplica as preferências de busca (ocultar automáticas / para surdos) aos resultados.
+const filtrar = todas => todas.filter(o =>
+  !(S.cfg.ocultar_automaticas && o.automatica) && !(S.cfg.ocultar_surdos && o.surdos));
+function refiltrar() { for (const v of S.videos) if (v.todas) v.opcoes = filtrar(v.todas); }
+function limparResultados() {
+  if (S.lote) S.lote.cancelar = true;
+  // buscaId = 0 faz as respostas de buscas ainda em andamento serem descartadas
+  for (const v of S.videos) Object.assign(v, { buscaId: 0, opcoes: null, todas: null, falhas: null, pendentes: [], consultados: [], estado: 'novo' });
+}
+// Mesma ordem que o núcleo usa: correspondência, depois semelhança, depois downloads.
+function ordenar(opcoes) {
+  const pos = id => { const i = (S.provIds || []).indexOf(id); return i < 0 ? 99 : i; };
+  return opcoes.sort((a, b) => a.nivel - b.nivel || a.automatica - b.automatica || b.similaridade - a.similaridade
+    || (b.downloads || 0) - (a.downloads || 0) || pos(a.provedor) - pos(b.provedor));
+}
+async function provedoresAtivos() {
+  if (!S.provIds) { const r = await chamar('provedores'); S.provIds = Array.isArray(r) ? r : []; }
+  return S.provIds;
+}
+
+function aplicarAparencia() {
+  const c = S.cfg, d = DESTAQUES[c.destaque] || DESTAQUES.ambar, r = document.documentElement;
+  r.dataset.theme = c.tema;
+  r.style.setProperty('--accent', d.a);
+  r.style.setProperty('--accent-2', d.b);
+  r.style.setProperty('--accent-ink', d.tinta);
+  r.style.setProperty('--accent-texto', c.tema === 'claro' ? d.claro : d.a);
+}
+
+/* ───────────── Desenho ───────────── */
+function desenharTudo() { desenharTopo(); desenharHeroi(); desenharAbas(); desenharLista(); desenharRodape(); desenharDetalhe(); }
+
+function desenharTopo() {
+  const c = S.cfg;
+  aplicarAparencia();
+  $('#btnPasta').classList.toggle('vazia', !c.pasta);
+  $('#txtPasta').innerHTML = `<bdi>${esc(c.pasta || 'Escolher pasta…')}</bdi>`;
+  $('#btnPasta').title = c.pasta || 'Escolher a pasta dos vídeos';
+  $('#btnSub').setAttribute('aria-pressed', c.subpastas);
+  $('#btnTema').innerHTML = ic(c.tema === 'claro' ? 'lua' : 'sol');
+  $('#selIdioma').innerHTML = opcoesIdioma(c.idioma);
+  const cota = $('#cota');
+  cota.hidden = !S.cota;
+  if (S.cota) {
+    cota.classList.toggle('baixa', S.cota.restantes <= 5);
+    const nome = (PROVEDORES[S.cota.provedor] || {}).nome || '';
+    cota.innerHTML = ic('baixar') + `${S.cota.restantes} restantes no ${esc(nome)}`;
+    cota.title = `Downloads que ainda pode fazer hoje no ${nome}` + (S.cota.renova ? '. A cota renova em ' + S.cota.renova : '');
+  }
+}
+
+function desenharHeroi() {
+  const mostrar = !S.videos.length;
+  $('#principal').classList.toggle('so-heroi', mostrar);
+  if (!mostrar) return;
+  let titulo = 'Legendas para todos os seus vídeos', texto = 'Escolha a pasta onde estão seus filmes e séries. O Subhound fareja as legendas que combinam com cada arquivo.';
+  let botao = 'Escolher pasta';
+  if (S.lendo) { titulo = 'Lendo a pasta…'; texto = 'Procurando arquivos de vídeo.'; botao = null; }
+  else if (S.pastaErro) { titulo = 'Não deu para abrir a pasta'; texto = S.pastaErro; botao = 'Escolher outra pasta'; }
+  else if (S.cfg.pasta) { titulo = 'Nenhum vídeo nessa pasta'; texto = 'Não encontrei arquivos de vídeo' + (S.cfg.subpastas ? '' : ' (as subpastas estão desligadas)') + '. Tente outra pasta.'; botao = 'Escolher outra pasta'; }
+  $('#heroi').innerHTML = `
+    <div class="arte"><div class="tela">${S.lendo ? '<div class="giro" style="font-size:44px"></div>' : MARCA}</div></div>
+    <h2>${esc(titulo)}</h2><p>${esc(texto)}</p>
+    ${botao ? `<button class="btn primario grande" data-acao="pasta">${ic('pasta')}${botao}</button>` : ''}
+    <div class="passos"><div>${ic('pasta')}Escolha a pasta</div><div>${ic('lupa')}Busque as legendas</div><div>${ic('baixar')}Baixe com um clique</div></div>`;
+}
+
+function desenharAbas() {
+  const sem = S.videos.filter(v => !v.tem_legenda).length;
+  const abas = [['todos', 'Todos', S.videos.length], ['sem', 'Sem legenda', sem], ['com', 'Com legenda', S.videos.length - sem]];
+  $('#abas').innerHTML = abas.map(([id, nome, n]) =>
+    `<button class="aba" role="tab" data-filtro="${id}" aria-selected="${S.filtro === id}">${nome}<i>${n}</i></button>`).join('');
+}
+
+function selos(v) {
+  const s = [];
+  if (v.baixada) s.push(`<span class="selo verde">${ic('certo')}Baixada</span>`);
+  else if (v.tem_legenda) s.push(`<span class="selo verde">${ic('certo')}Tem legenda</span>`);
+  const buscando = v.estado === 'buscando';
+  if (buscando) s.push(`<span class="selo ambar"><span class="giro"></span>Buscando…</span>`);
+  if (v.estado === 'erro') s.push(`<span class="selo vermelho">${ic('alerta')}Erro na busca</span>`);
+  else if (v.opcoes && (v.opcoes.length || !buscando)) {
+    const n = v.opcoes.length, txt = n === 1 ? '1 opção' : n + ' opções';
+    if (!n) s.push(`<span class="selo vermelho">Nada encontrado</span>`);
+    else if (v.opcoes[0].nivel === 0) s.push(`<span class="selo verde">${ic('alvo')}Exata · ${txt}</span>`);
+    else if (v.opcoes[0].nivel === 1) s.push(`<span class="selo azul">${ic('igual')}Nome igual · ${txt}</span>`);
+    else s.push(`<span class="selo ambar">${txt}</span>`);
+  } else if (!buscando && !v.tem_legenda) s.push(`<span class="selo neutro">Sem legenda</span>`);
+  return s.join('');
+}
+
+function desenharLista() {
+  const lista = visiveis();
+  $('#videos').innerHTML = lista.length ? lista.map(v => `
+    <li class="video${v.i === S.sel ? ' sel' : ''}" data-i="${v.i}">
+      ${capa(v)}
+      <div class="info">
+        <div class="titulo">${esc(v.titulo)}${v.temporada != null ? `<em>${episodio(v)}</em>` : v.ano ? `<em>${v.ano}</em>` : ''}</div>
+        <div class="arquivo mono" title="${esc(v.nome)}">${esc(v.nome)}</div>
+        <div class="selos">${selos(v)}</div>
+      </div>
+    </li>`).join('') : `<div class="lista-vazia">Nenhum vídeo neste filtro.</div>`;
+}
+
+function desenharRodape() {
+  const el = $('#rodape'), l = S.lote;
+  if (l) {
+    el.innerHTML = `<div class="lote">
+      <div class="linha"><span class="giro"></span><span class="texto">${esc(l.texto)} ${l.feito}/${l.total}</span>
+        <button class="btn fantasma pequeno" data-acao="cancelar-lote">Cancelar</button></div>
+      <div class="barra"><div style="width:${l.total ? 100 * l.feito / l.total : 0}%"></div></div></div>`;
+    return;
+  }
+  el.innerHTML = `
+    <button class="btn primario" data-acao="buscar-todos" title="Busca legendas para todos os vídeos da lista ao lado">${ic('lupa')}Buscar para todos</button>
+    <button class="btn suave" data-acao="baixar-todos" title="Baixa a melhor legenda de cada vídeo que ainda não tem">${ic('baixar')}Baixar melhores</button>`;
+}
+
+function anel(p) {
+  const c = 2 * Math.PI * 16, classe = p >= 85 ? '' : p >= 65 ? ' medio' : ' fraco';
+  return `<svg class="anel${classe}" viewBox="0 0 40 40"><circle class="trilho" cx="20" cy="20" r="16"/>
+    <circle class="valor" cx="20" cy="20" r="16" stroke-dasharray="${(c * p / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 20 20)"/>
+    <text x="20" y="24" text-anchor="middle">${p}%</text></svg>`;
+}
+
+function linhaOpcao(o, recomendada) {
+  const rotulo = o.nivel === 0 ? 'Feita para este arquivo' : o.nivel === 1 ? 'Nome igual ao do vídeo' : 'Outra versão · semelhança do nome';
+  const f = [chipProvedor(o.provedor)];
+  if (o.downloads != null) f.push(`<span class="ficha" title="Downloads">${ic('baixar')}${numero(o.downloads)}</span>`);
+  if (o.nota > 0) f.push(`<span class="ficha estrela" title="Nota dos usuários">${ic('estrela')}${String(o.nota).replace('.', ',')}</span>`);
+  if (o.confiavel) f.push(`<span class="ficha verde">${ic('escudo')}Enviador confiável</span>`);
+  if (o.automatica) f.push(`<span class="ficha alerta">${ic('raio')}Tradução automática</span>`);
+  if (o.surdos) f.push(`<span class="ficha">${ic('mudo')}Para surdos (SDH)</span>`);
+  if (o.pacote) f.push(`<span class="ficha">${ic('caixa')}Pacote da temporada</span>`);
+  if (o.partes > 1) f.push(`<span class="ficha">${ic('disco')}${o.partes} partes</span>`);
+  if (o.idioma) f.push(`<span class="ficha">${ic('globo')}${esc(o.idioma)}</span>`);
+  if (o.enviado_por || o.data) f.push(`<span class="ficha">${ic('usuario')}${esc(o.enviado_por || 'anônimo')}${o.data ? ' · ' + o.data.slice(0, 4) : ''}</span>`);
+  let botao;
+  if (o.estado === 'baixada') botao = `<button class="btn pequeno feito">${ic('certo')}Baixada</button>`;
+  else if (o.estado === 'baixando') botao = `<button class="btn pequeno suave" disabled><span class="giro"></span>Baixando</button>`;
+  else botao = `<button class="btn pequeno ${recomendada ? 'primario' : 'suave'}" data-acao="baixar" data-id="${esc(o.id)}">${ic('baixar')}Baixar</button>`;
+  return `<div class="opcao n${o.nivel}">
+    ${o.nivel === 2 ? anel(o.similaridade) : `<div class="medalha">${ic(o.nivel === 0 ? 'alvo' : 'igual')}</div>`}
+    <div class="txt">
+      <div class="rotulo">${rotulo}${recomendada ? `<span class="rec">${ic('estrela')}Recomendada</span>` : ''}</div>
+      <div class="release">${esc(o.release)}</div>
+      <div class="fichas">${f.join('')}</div>
+    </div>${botao}</div>`;
+}
+
+function avisosDeFalha(v) {
+  return (v.falhas || []).map(f => `<div class="aviso-prov">${ic('alerta')}<span><b>${esc(f.nome)}</b> não respondeu à busca: ${esc(f.erro)}</span>
+    <button data-acao="config">Configurações</button></div>`).join('');
+}
+
+// Filtros por provedor. Todo provedor consultado aparece, mesmo sem resultados (com 0);
+// durante a busca, os que ainda não responderam aparecem girando.
+function chipsDeProvedor(v) {
+  const contagem = {};
+  for (const o of v.opcoes) contagem[o.provedor] = (contagem[o.provedor] || 0) + 1;
+  const pendentes = v.estado === 'buscando' ? v.pendentes || [] : [];
+  const falhou = id => (v.falhas || []).some(f => f.provedor === id);
+  const ids = Object.keys(PROVEDORES).filter(id => (v.consultados || []).includes(id) || contagem[id]);
+  if (ids.length < 2) return { html: '', filtro: 'todos' };
+  const filtro = ids.includes(S.provFiltro) && !pendentes.includes(S.provFiltro) ? S.provFiltro : 'todos';
+  const html = `<div class="filtros-prov">
+    ${v.opcoes.length || !pendentes.length ? `<button class="filtro-prov" data-prov="todos" aria-pressed="${filtro === 'todos'}">Todos <i>${v.opcoes.length}</i></button>` : ''}
+    ${ids.map(id => pendentes.includes(id)
+      ? `<span class="filtro-prov pendente" style="--pc:${PROVEDORES[id].cor}" title="Ainda buscando neste provedor"><span class="giro"></span>${PROVEDORES[id].nome}</span>`
+      : `<button class="filtro-prov${contagem[id] ? '' : ' vazio'}" data-prov="${id}" aria-pressed="${filtro === id}" style="--pc:${PROVEDORES[id].cor}">
+          <span class="ponto"></span>${PROVEDORES[id].nome} ${falhou(id) ? '<i class="falha" title="Este provedor deu erro na busca">!</i>' : `<i>${contagem[id] || 0}</i>`}</button>`).join('')}</div>`;
+  return { html, filtro };
+}
+
+// O que mostrar quando o provedor escolhido no filtro não tem nenhuma legenda para o vídeo.
+function vazioDoProvedor(v, id) {
+  const p = PROVEDORES[id], falha = (v.falhas || []).find(f => f.provedor === id);
+  if (falha) return `<div class="estado curto"><div class="bolha vermelho">${ic('alerta')}</div><h3>O ${p.nome} não respondeu</h3>
+    <p>${esc(falha.erro)}</p><button class="btn suave" data-acao="config">${ic('engrenagem')}Abrir configurações</button></div>`;
+  let motivo = `O ${p.nome} não tem legendas em <b>${esc(nomeIdioma(v.idiomaBusca))}</b> para este vídeo.`;
+  if (v.todas.some(o => o.provedor === id)) motivo = `As legendas do ${p.nome} para este vídeo estão ocultas pelas suas configurações de busca.`;
+  else if (id === 'gestdown' && v.temporada == null) motivo = 'O Gestdown só tem legendas de séries, e este vídeo é um filme.';
+  else if (id === 'legendasnet' && !v.idiomaBusca.split(',').some(i => i.startsWith('pt'))) motivo = 'O Legendas.net só tem legendas em português.';
+  return `<div class="estado curto"><div class="bolha">${ic('lupa')}</div><h3>Nada encontrado no ${p.nome}</h3><p>${motivo}</p></div>`;
+}
+
+function listaDeOpcoes(v) {
+  const n = v.opcoes.length, buscando = v.estado === 'buscando';
+  const { html: chips, filtro } = chipsDeProvedor(v);
+  const mostradas = filtro === 'todos' ? v.opcoes : v.opcoes.filter(o => o.provedor === filtro);
+  const ocultas = v.todas.length - n;
+  const titulo = buscando ? (n === 1 ? '1 legenda até agora' : n + ' legendas até agora')
+    : n === 0 ? 'Nenhuma legenda encontrada' : n === 1 ? '1 legenda encontrada' : n + ' legendas encontradas';
+  let lista;
+  if (mostradas.length) lista = mostradas.map(o => linhaOpcao(o, o === v.opcoes[0])).join('')
+    + (ocultas ? `<div class="ocultas">${ocultas} legenda(s) oculta(s) pelas suas configurações de busca.</div>` : '');
+  else if (filtro !== 'todos') lista = vazioDoProvedor(v, filtro);
+  else lista = `<div class="estado curto"><div class="bolha">${ic('lupa')}</div><h3>Nenhuma legenda encontrada</h3>
+    <p>${ocultas ? `As ${ocultas} legenda(s) encontrada(s) estão ocultas pelas suas configurações de busca.`
+      : `Nenhum provedor tem legendas em <b>${esc(nomeIdioma(v.idiomaBusca))}</b> para este vídeo. Tente outro idioma no seletor acima.`}</p></div>`;
+  return `<div class="corpo-titulo"><h2>${titulo}<small>em ${esc(nomeIdioma(v.idiomaBusca))}</small></h2>
+      ${buscando ? '' : `<button class="btn fantasma pequeno" data-acao="buscar">${ic('atualizar')}Atualizar</button>`}</div>
+    ${chips}${filtro === 'todos' ? avisosDeFalha(v) : ''}${lista}`;
+}
+
+function desenharDetalhe() {
+  const el = $('#detalhe'), v = selecionado();
+  if (!v) {
+    el.dataset.i = '';
+    el.innerHTML = `<div class="estado"><div class="bolha">${ic('filme')}</div><h3>Selecione um vídeo</h3><p>Escolha um vídeo na lista para ver as legendas disponíveis.</p></div>`;
+    return;
+  }
+  const rolagem = el.dataset.i === String(v.i) && $('.corpo', el) ? $('.corpo', el).scrollTop : 0;
+  const meta = [v.ano, episodio(v), tamanho(v.tamanho)].filter(Boolean).map(m => `<span class="selo">${esc(m)}</span>`).join('');
+  let corpo;
+  if (v.estado === 'buscando' && !v.opcoes.length) {
+    corpo = `<div class="corpo-titulo"><h2>Buscando legendas…</h2></div>${chipsDeProvedor(v).html}${avisosDeFalha(v)}` + '<div class="esqueleto"></div>'.repeat(5);
+  } else if (v.estado === 'erro') {
+    corpo = `<div class="estado"><div class="bolha vermelho">${ic('alerta')}</div><h3>A busca falhou</h3><p>${esc(explicar(v.erro))}</p>
+      <button class="btn suave" data-acao="buscar">${ic('atualizar')}Tentar de novo</button></div>`;
+  } else if (!v.opcoes) {
+    corpo = `<div class="estado"><div class="bolha">${ic('lupa')}</div><h3>Pronto para buscar</h3>
+      <p>Vou procurar legendas em <b>${esc(nomeIdioma(S.cfg.idioma))}</b> e destacar as que combinam exatamente com este arquivo.</p>
+      <button class="btn primario grande" data-acao="buscar">${ic('lupa')}Buscar legendas</button></div>`;
+  } else {
+    corpo = listaDeOpcoes(v);
+  }
+  el.dataset.i = v.i;
+  el.innerHTML = `
+    <div class="cabecalho">
+      ${v.poster && S.cfg.posters ? `<div class="fundo" style="background-image:url('${esc(v.poster)}')"></div>` : ''}
+      ${capa(v)}
+      <div class="dados">
+        <h1>${esc(v.obra || v.titulo)}</h1>
+        <div class="meta">${meta}${selos(v)}</div>
+        <div class="nome-arquivo"><span class="mono" title="${esc(v.nome)}">${esc((v.pasta ? v.pasta + '\\' : '') + v.nome)}</span>
+          <button class="btn-icone" data-acao="explorer" title="Mostrar o arquivo na pasta">${ic('abrir')}</button></div>
+      </div>
+    </div>
+    <div class="corpo">${corpo}</div>`;
+  $('.corpo', el).scrollTop = rolagem;
+}
+
+function atualizar(v) { desenharAbas(); desenharLista(); if (!v || v.i === S.sel) desenharDetalhe(); }
+
+/* ───────────── Ações ───────────── */
+async function escolherPasta() {
+  const pasta = await chamar('escolher_pasta');
+  if (typeof pasta === 'string' && pasta) carregarPasta(pasta);
+}
+
+async function carregarPasta(pasta) {
+  if (S.lote) S.lote.cancelar = true;
+  for (const v of S.videos) v.buscaId = 0;             // descarta buscas em andamento da pasta anterior
+  Object.assign(S, { videos: [], sel: null, manter: null, lendo: true, pastaErro: null, texto: '' });
+  $('#filtroTexto').value = '';
+  S.cfg.pasta = pasta;
+  desenharTudo();
+  const r = await chamar('listar', pasta, S.cfg.subpastas);
+  S.lendo = false;
+  if (!r.ok) { S.pastaErro = r.erro; desenharTudo(); return; }
+  S.videos = r.videos.map(v => ({ ...v, estado: 'novo', opcoes: null, todas: null }));
+  if (S.filtro !== 'todos' && !visiveis().length) S.filtro = 'todos';
+  S.sel = visiveis()[0]?.i ?? null;
+  desenharTudo();
+  if (r.cortou) avisar('info', `A pasta tem muitos vídeos; mostrando os primeiros ${r.videos.length}.`);
+}
+
+// Busca progressiva: o OpenSubtitles vai primeiro (identifica a obra para os outros) e os demais
+// rodam em paralelo. Cada resposta entra na tela assim que chega, sem esperar as outras.
+let contadorDeBuscas = 0;
+async function buscarVideo(v, silencioso) {
+  if (v.estado === 'buscando') return { ok: false, erro: 'ocupado' };
+  const idioma = S.cfg.idioma, id = v.buscaId = ++contadorDeBuscas;
+  const vigente = () => v.buscaId === id;           // falso se o idioma mudou ou a pasta foi trocada
+  Object.assign(v, { estado: 'buscando', erro: null, todas: [], opcoes: [], falhas: [], pendentes: [], idiomaBusca: idioma });
+  atualizar(v);
+  const ids = await provedoresAtivos();
+  if (!vigente()) return { ok: false, erro: 'cancelada' };
+  if (!ids.length) {
+    const erro = 'Nenhum provedor de legendas está ativo. Ative um nas configurações.';
+    Object.assign(v, { estado: 'erro', erro, opcoes: null, todas: null });
+    atualizar(v);
+    abrirConfig('provedores', erro);
+    return { ok: false, sem_provedor: true, erro };
+  }
+  v.pendentes = [...ids];
+  v.consultados = [...ids];
+  atualizar(v);
+
+  const consultar = async pid => {
+    const r = await chamar('buscar_em', v.i, idioma, pid);
+    if (!vigente()) return;
+    if (r.ok) {
+      v.todas = ordenar(v.todas.concat(r.opcoes));
+      v.opcoes = filtrar(v.todas);
+      if (r.obra && r.obra.poster) v.poster = r.obra.poster;
+      if (r.obra && r.obra.titulo) v.obra = r.obra.titulo;
+    } else {
+      const falha = { provedor: pid, nome: (PROVEDORES[pid] || {}).nome || pid, erro: r.erro };
+      v.falhas.push(falha);
+      if (!silencioso) avisar('erro', `${falha.nome}: ${falha.erro}`);
+    }
+    v.pendentes = v.pendentes.filter(x => x !== pid);
+    atualizar(v);
+  };
+  if (ids.includes('opensubtitles')) await consultar('opensubtitles');
+  await Promise.all(ids.filter(pid => pid !== 'opensubtitles').map(consultar));
+  if (!vigente()) return { ok: false, erro: 'cancelada' };
+
+  if (v.falhas.length === ids.length) {
+    Object.assign(v, { estado: 'erro', erro: v.falhas.map(f => `${f.nome}: ${f.erro}`).join(' · '), opcoes: null, todas: null });
+  } else v.estado = 'ok';
+  atualizar(v);
+  return { ok: v.estado === 'ok', erro: v.erro, falhas: v.falhas };
+}
+
+async function baixarOpcao(v, o, silencioso) {
+  if (!o || o.estado) return { ok: false, erro: 'ocupado' };
+  o.estado = 'baixando'; atualizar(v);
+  const r = await chamar('baixar', v.i, o.provedor, o.ref, o.idioma || S.cfg.idioma.split(',')[0]);
+  if (r.ok) {
+    o.estado = 'baixada'; v.tem_legenda = true; v.baixada = r.arquivo;
+    if (v.i === S.sel) S.manter = v.i;
+    if (r.restantes != null) { S.cota = { provedor: r.provedor, restantes: r.restantes, renova: r.renova }; desenharTopo(); }
+    if (r.aviso) avisar('info', r.aviso);
+    if (!silencioso) avisar('ok', `Legenda salva ao lado do vídeo: ${r.arquivo}`);
+  } else {
+    o.estado = null;
+    if (r.sem_chave) abrirConfig('provedores', r.erro);
+    else if (!silencioso) avisar('erro', explicar(r.erro));
+  }
+  atualizar(v);
+  return r;
+}
+
+async function buscarTodos() {
+  if (S.lote) return;
+  const alvos = visiveis().filter(v => !(v.opcoes && v.idiomaBusca === S.cfg.idioma));
+  if (!alvos.length) { avisar('info', 'Todos os vídeos desta lista já foram buscados.'); return; }
+  const lote = S.lote = { texto: 'Buscando legendas', feito: 0, total: alvos.length, cancelar: false };
+  desenharRodape();
+  let erros = 0;
+  const falhas = {};
+  for (const v of alvos) {
+    if (lote.cancelar) break;
+    const r = await buscarVideo(v, true);
+    if (!r.ok) {
+      erros++;
+      if (r.sem_provedor) break;
+    }
+    for (const f of r.falhas || []) falhas[f.nome] = f.erro;
+    lote.feito++;
+    if (S.lote === lote) desenharRodape();
+  }
+  if (S.lote !== lote) return;
+  S.lote = null; desenharRodape();
+  const feitos = alvos.filter(v => v.opcoes);
+  const boas = feitos.filter(v => v.opcoes.length && v.opcoes[0].nivel < 2).length;
+  const nada = feitos.filter(v => !v.opcoes.length).length;
+  avisar(erros ? 'info' : 'ok', `Busca concluída: ${boas} com legenda exata ou de nome igual, ${feitos.length - boas - nada} só com semelhantes, ${nada} sem resultado` + (erros ? `, ${erros} com erro.` : '.'));
+  for (const nome in falhas) avisar('erro', `${nome} falhou durante a busca: ${falhas[nome]}`, 9000);
+}
+
+function baixarTodos() {
+  if (S.lote) return;
+  const alvos = S.videos.filter(v => v.opcoes && v.opcoes.length && !v.tem_legenda);
+  if (!alvos.length) { avisar('info', 'Nada para baixar ainda. Use “Buscar para todos” primeiro; vídeos que já têm legenda são ignorados.'); return; }
+  const exatos = alvos.filter(v => v.opcoes[0].nivel < 2);
+  abrirModal(`
+    <h2>${ic('baixar')}Baixar as melhores legendas</h2>
+    <p>${alvos.length} vídeo(s) sem legenda têm opções. Cada download conta na cota diária do provedor.</p>
+    <button class="escolha n0" data-lote="exatos" ${exatos.length ? '' : 'disabled'}>
+      <div class="medalha">${ic('alvo')}</div><div><b>Somente as certeiras · ${exatos.length} vídeo(s)</b>
+      <span>Baixa só quando a legenda é exata ou tem o mesmo nome do vídeo.</span></div></button>
+    <button class="escolha" data-lote="todos">
+      <div class="medalha">${ic('baixar')}</div><div><b>A melhor disponível · ${alvos.length} vídeo(s)</b>
+      <span>Inclui legendas apenas semelhantes, que podem ficar fora de sincronia.</span></div></button>
+    <div class="modal-acoes"><button class="btn fantasma" data-fechar>Cancelar</button></div>`,
+    m => m.addEventListener('click', e => {
+      const b = e.target.closest('[data-lote]');
+      if (b) { fecharModal(); executarDownloads(b.dataset.lote === 'exatos' ? exatos : alvos); }
+    }));
+}
+
+async function executarDownloads(alvos) {
+  const lote = S.lote = { texto: 'Baixando legendas', feito: 0, total: alvos.length, cancelar: false };
+  desenharRodape();
+  let ok = 0, falhas = 0;
+  const esgotados = new Set();          // provedores que já avisaram que a cota acabou
+  for (const v of alvos) {
+    if (lote.cancelar) break;
+    // a melhor opção de um provedor que ainda tem cota
+    const o = v.opcoes.find(x => !esgotados.has(x.provedor));
+    if (!o) { falhas++; lote.feito++; continue; }
+    const r = await baixarOpcao(v, o, true);
+    if (r.ok) ok++;
+    else {
+      falhas++;
+      if (r.sem_chave) break;
+      if (erroDeLimite(r.erro)) {
+        esgotados.add(o.provedor);
+        avisar('erro', explicar(r.erro), 9000);
+      }
+    }
+    lote.feito++;
+    if (S.lote === lote) desenharRodape();
+  }
+  if (S.lote !== lote) return;
+  S.lote = null; desenharRodape();
+  avisar(falhas ? 'info' : 'ok', `${ok} legenda(s) baixada(s)` + (falhas ? `, ${falhas} não baixada(s).` : '.'));
+}
+
+/* ───────────── Janelas ───────────── */
+function abrirModal(html, aoMontar) {
+  const f = $('#fundo-modal');
+  f.innerHTML = `<div class="modal" role="dialog">${html}</div>`;
+  f.hidden = false;
+  if (aoMontar) aoMontar($('.modal', f));
+}
+function fecharModal() { $('#fundo-modal').hidden = true; $('#fundo-modal').innerHTML = ''; }
+
+/* ───────────── Configurações ───────────── */
+const SECOES = [['provedores', 'nuvem', 'Provedores'], ['busca', 'lupa', 'Busca'], ['download', 'baixar', 'Download'], ['aparencia', 'paleta', 'Aparência']];
+
+function abrirConfig(secao = 'provedores', alerta = '') {
+  const F = { ...S.cfg };             // cópia de trabalho: só vale depois de "Salvar"
+  const testes = {};                  // resultado do "Testar conexão" de cada provedor
+
+  const liga = k => `<button class="liga" role="switch" aria-checked="${!!F[k]}" data-liga="${k}"></button>`;
+  const ajuste = (titulo, texto, controle) =>
+    `<div class="ajuste"><div class="rot"><b>${titulo}</b><span>${texto}</span></div>${controle}</div>`;
+  const segmento = (k, pares) => `<div class="segmento">${pares.map(([v, nome]) =>
+    `<button data-seg="${k}" data-v="${v}" aria-pressed="${String(F[k]) === String(v)}">${nome}</button>`).join('')}</div>`;
+  const campo = (k, rotulo, icone, senha, opcional) => `<div class="campo"><label>${rotulo}${opcional ? ' <small>(opcional)</small>' : ''}</label>
+    <div class="entrada">${ic(icone)}<input data-campo="${k}" type="${senha ? 'password' : 'text'}" value="${esc(F[k])}" spellcheck="false" autocomplete="off">
+    ${senha ? `<button class="btn-icone olho" data-olho title="Mostrar ou ocultar">${ic('olho')}</button>` : ''}</div></div>`;
+
+  function cartao(id, ativo, campos, link, textoLink) {
+    const p = PROVEDORES[id], t = testes[id];
+    const estado = !t ? '' : t.estado === 'testando' ? `<span class="giro"></span>Testando…`
+      : ic(t.estado === 'ok' ? 'certo' : 'alerta') + esc(t.texto);
+    return `<div class="prov-card${F[ativo] ? '' : ' desligado'}" style="--pc:${p.cor}">
+      <div class="cab"><div class="sigla">${p.sigla}</div>
+        <div class="rot"><b>${p.nome}</b><span>${p.desc}</span></div>${liga(ativo)}</div>
+      <div class="dentro">${campos}
+        <div class="prov-acoes">
+          <button class="btn suave pequeno" data-testar="${id}">${ic('raio')}Testar conexão</button>
+          <span class="teste ${t ? t.estado : ''}">${estado}</span>
+          ${link ? `<button class="btn fantasma pequeno" data-link="${link}">${ic('abrir')}${textoLink}</button>` : ''}
+        </div></div></div>`;
+  }
+
+  const corpos = {
+    provedores: () => `<h3>Provedores de legendas</h3>
+      <p>A busca consulta todos os provedores ligados e junta os resultados numa lista só.</p>
+      ${alerta ? `<div class="alerta-cfg">${esc(alerta)}</div>` : ''}
+      ${cartao('opensubtitles', 'os_ativo',
+        campo('api_key', 'Chave de API', 'chave', true) +
+        `<div class="duas">${campo('usuario', 'Usuário', 'usuario', false, true)}${campo('senha', 'Senha', 'cadeado', true, true)}</div>`,
+        'https://www.opensubtitles.com/pt-BR/consumers', 'Gerar chave')}
+      ${cartao('subdl', 'subdl_ativo', campo('subdl_api_key', 'Chave de API', 'chave', true),
+        'https://subdl.com/panel/api', 'Ver minha chave')}
+      ${cartao('subsource', 'subsource_ativo', campo('subsource_api_key', 'Chave de API', 'chave', true),
+        'https://subsource.net/api-docs', 'Como obter a chave')}
+      ${cartao('legendasnet', 'legendasnet_ativo',
+        `<div class="duas">${campo('legendasnet_email', 'E-mail', 'email')}${campo('legendasnet_senha', 'Senha', 'cadeado', true)}</div>`,
+        'https://legendas.net/signup', 'Criar conta')}
+      ${cartao('gestdown', 'gestdown_ativo', '')}
+      <div class="nota">Chaves e senhas ficam salvas sem criptografia em ${esc(S.cfg.arquivo_config)}</div>`,
+    busca: () => `<h3>Busca</h3><p>O que procurar e o que mostrar nos resultados.</p>
+      ${ajuste('Idioma das legendas', 'Também pode ser trocado no topo da janela.',
+        `<label class="seletor">${ic('globo')}<select data-sel="idioma">${opcoesIdioma(F.idioma)}</select>${ic('seta').replace('class="ic"', 'class="ic seta"')}</label>`)}
+      ${ajuste('Incluir subpastas', 'Procura vídeos também nas pastas dentro da pasta escolhida.', liga('subpastas'))}
+      ${ajuste('Ocultar traduções automáticas', 'Esconde legendas traduzidas por máquina, que costumam ter mais erros.', liga('ocultar_automaticas'))}
+      ${ajuste('Ocultar legendas para surdos (SDH)', 'Esconde as que descrevem sons, como [música] e [porta bate].', liga('ocultar_surdos'))}`,
+    download: () => `<h3>Download</h3><p>Como as legendas são salvas ao lado dos vídeos.</p>
+      ${ajuste('Nome do arquivo', 'Com o idioma no nome, Plex, Jellyfin e Kodi identificam a língua da legenda.',
+        segmento('idioma_no_nome', [[false, 'Filme.srt'], [true, 'Filme.pt-BR.srt']]))}
+      ${ajuste('Se o vídeo já tiver legenda', 'Manter as duas salva a nova com outro nome, sem apagar a antiga.',
+        segmento('substituir', [[false, 'Manter as duas'], [true, 'Substituir']]))}`,
+    aparencia: () => `<h3>Aparência</h3><p>Cores e imagens da janela.</p>
+      ${ajuste('Tema', 'Escuro ou claro.', segmento('tema', [['escuro', 'Escuro'], ['claro', 'Claro']]))}
+      ${ajuste('Cor de destaque', 'Usada nos botões principais e nos itens selecionados.',
+        `<div class="cores">${Object.entries(DESTAQUES).map(([id, d]) =>
+          `<button data-seg="destaque" data-v="${id}" title="${d.nome}" style="--c:${d.a}" aria-pressed="${F.destaque === id}"></button>`).join('')}</div>`)}
+      ${ajuste('Mostrar pôsteres', 'Exibe a capa do filme ou da série depois da busca.', liga('posters'))}`,
+  };
+
+  abrirModal('', m => {
+    m.classList.add('grande');
+    const desenhar = () => {
+      const rolagem = $('.cfg-corpo', m)?.scrollTop || 0;
+      m.innerHTML = `
+        <nav class="cfg-nav"><h2>Configurações</h2>
+          ${SECOES.map(([id, icone, nome]) => `<button data-secao="${id}" aria-selected="${id === secao}">${ic(icone)}${nome}</button>`).join('')}
+          <div class="versao">Subhound ${esc(S.cfg.versao)}</div></nav>
+        <div class="cfg-corpo">${corpos[secao]()}</div>
+        <div class="cfg-rodape"><button class="btn fantasma" data-fechar>Cancelar</button>
+          <button class="btn primario" data-salvar>${ic('certo')}Salvar</button></div>`;
+      $('.cfg-corpo', m).scrollTop = rolagem;
+    };
+    desenhar();
+
+    m.addEventListener('input', e => {
+      const c = e.target.dataset;
+      if (c.campo) F[c.campo] = e.target.value;
+      if (c.sel) F[c.sel] = e.target.value;
+    });
+    m.addEventListener('click', async e => {
+      const alvo = s => e.target.closest(s);
+      let b;
+      if ((b = alvo('[data-secao]'))) { secao = b.dataset.secao; alerta = ''; desenhar(); $('.cfg-corpo', m).scrollTop = 0; }
+      else if ((b = alvo('[data-liga]'))) { F[b.dataset.liga] = !F[b.dataset.liga]; desenhar(); }
+      else if ((b = alvo('[data-seg]'))) {
+        const v = b.dataset.v;
+        F[b.dataset.seg] = v === 'true' ? true : v === 'false' ? false : v;
+        desenhar();
+      }
+      else if (alvo('[data-olho]')) { const i = $('input', alvo('.entrada')); i.type = i.type === 'password' ? 'text' : 'password'; }
+      else if ((b = alvo('[data-link]'))) chamar('abrir_link', b.dataset.link);
+      else if ((b = alvo('[data-testar]'))) {
+        const id = b.dataset.testar;
+        testes[id] = { estado: 'testando' }; desenhar();
+        const r = await chamar('testar_provedor', id, F);
+        testes[id] = r.ok ? { estado: 'ok', texto: r.mensagem } : { estado: 'erro', texto: r.erro };
+        if (!$('#fundo-modal').hidden && m.isConnected) desenhar();
+      }
+      else if (alvo('[data-salvar]')) salvarConfig(F);
+    });
+  });
+}
+
+async function salvarConfig(F) {
+  const antes = S.cfg, dados = {};
+  for (const k of CHAVES_CFG) dados[k] = typeof F[k] === 'string' && !/senha/.test(k) ? F[k].trim() : F[k];
+  const r = await chamar('salvar_config', dados);
+  if (!r.ok) { avisar('erro', 'Não consegui salvar as configurações: ' + r.erro); return; }
+  const mudou = k => antes[k] !== dados[k];
+  S.cfg = { ...antes, ...dados };
+  fecharModal();
+  if (CHAVES_CONTA.some(mudou)) S.provIds = null;      // a lista de provedores ativos mudou
+  if (CHAVES_CONTA.some(mudou) || mudou('idioma')) limparResultados(); else refiltrar();
+  desenharTudo();
+  avisar('ok', 'Configurações salvas.', 2500);
+  if (mudou('subpastas') && S.cfg.pasta) carregarPasta(S.cfg.pasta);
+}
+
+/* ───────────── Eventos ───────────── */
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-fechar]') || e.target.id === 'fundo-modal') return fecharModal();
+  if (e.target.closest('#fundo-modal')) return;       // as janelas tratam os próprios cliques
+  const aba = e.target.closest('.aba');
+  if (aba) {
+    S.filtro = aba.dataset.filtro; S.manter = null;
+    chamar('salvar_config', { filtro: S.filtro });
+    desenharAbas(); desenharLista();
+    return;
+  }
+  const prov = e.target.closest('[data-prov]');
+  if (prov) { S.provFiltro = prov.dataset.prov; desenharDetalhe(); $('#detalhe .corpo').scrollTop = 0; return; }
+  const acao = e.target.closest('[data-acao]')?.dataset.acao;
+  if (acao) {
+    const v = selecionado();
+    if (acao === 'pasta') escolherPasta();
+    else if (acao === 'config') abrirConfig('provedores');
+    else if (acao === 'buscar-todos') buscarTodos();
+    else if (acao === 'baixar-todos') baixarTodos();
+    else if (acao === 'cancelar-lote' && S.lote) { S.lote.cancelar = true; S.lote.texto = 'Cancelando…'; desenharRodape(); }
+    else if (acao === 'buscar' && v) buscarVideo(v);
+    else if (acao === 'explorer' && v) chamar('mostrar_no_explorer', v.i);
+    else if (acao === 'baixar' && v) baixarOpcao(v, v.opcoes.find(o => o.id === e.target.closest('[data-id]').dataset.id));
+    return;
+  }
+  const item = e.target.closest('.video');
+  if (item) selecionar(+item.dataset.i);
+});
+$('#videos').addEventListener('dblclick', e => {
+  const v = selecionado();
+  if (e.target.closest('.video') && v && !v.opcoes) buscarVideo(v);
+});
+
+function selecionar(i, rolar) {
+  if (i !== S.sel) S.manter = null;
+  S.sel = i;
+  desenharLista(); desenharDetalhe();
+  if (rolar) $('.video.sel')?.scrollIntoView({ block: 'nearest' });
+}
+
+$('#btnPasta').onclick = escolherPasta;
+$('#btnConfig').onclick = () => abrirConfig();
+$('#btnSub').onclick = () => {
+  S.cfg.subpastas = !S.cfg.subpastas;
+  desenharTopo();
+  if (S.cfg.pasta) carregarPasta(S.cfg.pasta); else chamar('salvar_config', { subpastas: S.cfg.subpastas });
+};
+$('#btnTema').onclick = () => {
+  S.cfg.tema = S.cfg.tema === 'claro' ? 'escuro' : 'claro';
+  desenharTopo();
+  chamar('salvar_config', { tema: S.cfg.tema });
+};
+$('#selIdioma').onchange = e => {
+  S.cfg.idioma = e.target.value;
+  chamar('salvar_config', { idioma: S.cfg.idioma });
+  limparResultados();
+  desenharLista(); desenharDetalhe();
+};
+$('#filtroTexto').oninput = e => { S.texto = e.target.value; desenharLista(); };
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') return fecharModal();
+  if (!$('#fundo-modal').hidden || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const lista = visiveis(), pos = lista.findIndex(v => v.i === S.sel);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const novo = lista[Math.max(0, Math.min(lista.length - 1, pos + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (novo) selecionar(novo.i, true);
+  } else if (e.key === 'Enter') {
+    const v = selecionado();
+    if (v && !v.opcoes) buscarVideo(v);
+  }
+});
+document.addEventListener('contextmenu', e => { if (!/INPUT/.test(e.target.tagName)) e.preventDefault(); });
+['dragover', 'drop'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+
+/* ───────────── Início ───────────── */
+let iniciado = false;
+async function iniciar() {
+  if (iniciado || !(window.pywebview && window.pywebview.api)) return;
+  iniciado = true;
+  S.cfg = await window.pywebview.api.estado();
+  S.filtro = S.cfg.filtro || 'todos';
+  desenharTudo();
+  document.body.classList.add('pronto');
+  if (S.cfg.pasta) await carregarPasta(S.cfg.pasta);
+  if (!algumProvedorPronto()) abrirConfig('provedores', 'Ligue ao menos um provedor de legendas para começar.');
+  else if (!algumaCredencial())
+    abrirConfig('provedores', 'Para baixar filmes e séries, informe as credenciais de pelo menos um provedor.');
+}
+window.addEventListener('pywebviewready', iniciar);
+iniciar();
+</script>
+</body>
+</html>
