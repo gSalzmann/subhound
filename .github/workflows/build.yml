@@ -1,0 +1,55 @@
+# Builds Subhound.exe on every push and pull request, and attaches the executable built from the
+# tagged source to each published release (so the release binary always matches the code).
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+
+permissions:
+  contents: write   # upload the release asset
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build
+        shell: cmd
+        run: build.bat
+
+      # Opens the .exe in each language and checks that the window loaded. It needs a desktop
+      # session and WebView2 on the runner, so a failure here is reported but does not block.
+      - name: Smoke test
+        continue-on-error: true
+        shell: cmd
+        run: python build.py --so-testar
+
+      - name: SHA-256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash dist\Subhound.exe -Algorithm SHA256).Hash
+          "Subhound.exe SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+          "Size: $((Get-Item dist\Subhound.exe).Length) bytes" >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Subhound
+          path: |
+            dist/Subhound.exe
+            dist/Subhound.exe.sha256
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/Subhound.exe dist/Subhound.exe.sha256 --clobber
