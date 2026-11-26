@@ -8,19 +8,20 @@
 
 <p align="center">
   <b>Point it at a folder of movies and series: it searches five subtitle providers at once and shows which subtitle fits each file.</b><br>
-  A desktop window, not a terminal — pick, click, done.
+  A desktop window, not a terminal. No installer, no Python — a single ~12 MB <code>.exe</code>.
 </p>
 
 <p align="center">
-  <a href="https://github.com/gSalzmann/subhound/archive/refs/heads/main.zip"><img alt="Download ZIP" src="https://img.shields.io/badge/Download-ZIP-FF9F1C?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <br><sub>Windows 10/11 · needs Python 3.10+ · see <a href="#install">Install</a></sub>
+  <a href="https://github.com/gSalzmann/subhound/releases/latest/download/Subhound.exe"><img alt="Download Subhound.exe" src="https://img.shields.io/badge/Download-Subhound.exe-FF9F1C?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <br><sub>Windows 10/11 x64 · <a href="https://github.com/gSalzmann/subhound/releases/latest">release notes</a> · built from the source by <a href="https://github.com/gSalzmann/subhound/actions/workflows/build.yml">GitHub Actions</a></sub>
 </p>
 
 <p align="center">
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Interface: pywebview + WebView2" src="https://img.shields.io/badge/UI-pywebview%20%2B%20WebView2-FF9F1C">
-  <img alt="5 providers" src="https://img.shields.io/badge/providers-5-2EA043">
+  <img alt="Portable" src="https://img.shields.io/badge/portable-no%20install-2EA043">
+  <img alt="5 providers" src="https://img.shields.io/badge/providers-5-FF9F1C">
+  <img alt="English and Portuguese" src="https://img.shields.io/badge/interface-English%20%7C%20Portugu%C3%AAs-8957E5">
+  <img alt="Python + WebView2" src="https://img.shields.io/badge/Python-pywebview%20%2B%20WebView2-3776AB?logo=python&logoColor=white">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-8B949E"></a>
 </p>
 
@@ -44,14 +45,14 @@ it searches.
 - ⚡ **Results as they arrive**: each provider's subtitles show up as soon as it answers; nothing waits for the slowest one
 - 🏷️ **Filter by provider**: one colored tab per provider, with its count — including the ones that found nothing
 - ⬇️ **One click to download**: the subtitle is saved next to the video with the right name
-- 🧺 **Batch mode**: *Search for all* and *Download the best ones* for every video without a subtitle
+- 🧺 **Batch mode**: *Search for all* and *Download best* for every video without a subtitle
 - 📦 **Opens archives for you**: season packs in `.zip` or `.rar` are unpacked and the right episode is picked
 - 🖼️ **Posters and titles**: identifies the movie or series and shows its cover
-- 🌍 **Eight languages**: Portuguese (Brazil and Portugal), English, Spanish, French, Italian, German and Japanese — or Portuguese and English together
+- 🌍 **Eight subtitle languages**: English, Portuguese (Brazil and Portugal), Spanish, French, Italian, German and Japanese — or Portuguese and English together
 - 🎨 **Dark and light themes** with eight accent colors
 - 🔑 **Your accounts, your quotas**: shows how many downloads are left and skips a provider when its daily limit runs out
-
-> The interface is in Brazilian Portuguese for now.
+- 💾 **Portable**: one `.exe`, nothing to install; optionally keeps its settings next to the `.exe`
+- 🌐 **English and Portuguese**: follows the Windows display language automatically
 
 ## Screenshots
 
@@ -68,17 +69,17 @@ Every result carries one of three marks:
 |---|---|
 | 🟢 **Made for this file** | The provider recognizes the exact video file by its fingerprint (hash). Timing is guaranteed to match. OpenSubtitles only. |
 | 🔵 **Same name as the video** | The subtitle's release name is identical to the file name. Almost always in sync. |
-| 🟡 **Ring with a percentage** | Same movie or episode, different release. The higher the similarity, the better the odds; it may be out of sync. |
+| 🟡 **Ring with a percentage** | Same movie or episode, another release. The higher the similarity, the better the odds; it may be out of sync. |
 
 The top result is also flagged as **recommended**. Extra tags show the provider, the uploader, downloads,
 *trusted uploader*, *hearing impaired*, *machine translated* and *season pack*.
 
 ### Series
 
-<img src="docs/img/series.png" alt="An episode of a series with subtitles from five providers; two episodes already downloaded" width="900">
+<img src="docs/img/series.png" alt="An episode of a series with subtitles from several providers; two episodes already downloaded" width="900">
 
-Episodes are recognized from the file name (`S01E02`, `1x02`…). Downloaded videos get a **Baixada** mark,
-and the *Sem legenda* / *Com legenda* tabs keep their counts up to date as you go.
+Episodes are recognized from the file name (`S01E02`, `1x02`…). Downloaded videos get a **Downloaded** mark,
+and the *No subtitle* / *With subtitle* tabs keep their counts up to date as you go.
 
 ### Results as they arrive
 
@@ -98,9 +99,9 @@ Gestdown only has series, and Legendas.net only has Portuguese.
 
 <img src="docs/img/batch.png" alt="Batch search in progress, with a progress bar at the bottom of the list" width="900">
 
-**Buscar para todos** searches every video in the list. **Baixar melhores** then downloads the best
-subtitle for each video that has none, after asking for confirmation. If a provider's daily quota runs out
-halfway, the remaining videos get their best subtitle from the other providers.
+**Search for all** searches every video in the list. **Download best** then downloads the best subtitle for
+each video that has none, after asking for confirmation. If a provider's daily quota runs out halfway, the
+remaining videos get their best subtitle from the other providers.
 
 ### Settings
 
@@ -125,7 +126,7 @@ halfway, the remaining videos get their best subtitle from the other providers.
 | [**Legendas.net**](https://legendas.net) | The e-mail and password of your account | Brazilian site, Portuguese only. 15 downloads per day on the free account. |
 | [**Gestdown**](https://gestdown.info) | Nothing | A mirror of Addic7ed's catalog. Series only, no account required. |
 
-Each provider can be switched off, and has a **Testar conexão** button that checks the key or the login on
+Each provider can be switched off, and has a **Test connection** button that checks the key or the login on
 the spot. With no key at all, Subhound still searches OpenSubtitles by name and Gestdown; downloading from
 OpenSubtitles requires the key.
 
@@ -153,38 +154,38 @@ OpenSubtitles goes first because its answer identifies the movie or series; the 
 id instead of guessing from the file name. Each one's results are added to the list the moment it answers.
 A provider that fails (bad key, quota, network) is reported on its own tab and does not stop the others.
 
-## Install
+## Download and run
 
-Requirements: **Windows 10 or 11** and **[Python](https://www.python.org/downloads/) 3.10 or newer**.
-The window uses the WebView2 runtime, which ships with Windows 11 and with Microsoft Edge.
+1. Download [**Subhound.exe**](https://github.com/gSalzmann/subhound/releases/latest/download/Subhound.exe)
+   and put it anywhere — the Desktop, a tools folder, a USB drive.
+2. Double-click it. There is nothing to install and Python is not needed.
 
-1. [Download the ZIP](https://github.com/gSalzmann/subhound/archive/refs/heads/main.zip) and extract it,
-   or clone the repository:
+Good to know:
 
-   ```bat
-   git clone https://github.com/gSalzmann/subhound.git
-   ```
+- **Windows SmartScreen**: the executable is not code-signed, so the first run may show *"Windows protected
+  your PC"*. Click **More info → Run anyway**. Each release comes with a `Subhound.exe.sha256` to check the
+  download against.
+- **WebView2**: the window is drawn by Microsoft Edge WebView2, which ships with Windows 11 and arrives with
+  Edge on Windows 10. If it is missing, Subhound says so and offers the download page.
+- **Startup**: the single file unpacks itself to a temporary folder each time it opens, so it takes a few
+  seconds to appear.
+- **Shortcut**: `Subhound.exe --atalho` creates a *Subhound* shortcut on the Desktop.
 
-2. Install the one dependency (once):
+### Portable mode
 
-   ```bat
-   python -m pip install -r requirements.txt
-   ```
-
-3. Double-click **`subhound.pyw`**.
-
-To get a **Subhound** shortcut on the Desktop, with the program's icon, double-click `criar-atalho.bat`
-(or run `python subhound.pyw --atalho`). The shortcut can be pinned to the taskbar.
+By default the settings live in `%APPDATA%\Subhound`. If there is a `config.json` in the same folder as
+`Subhound.exe` (an empty file is enough), Subhound uses that one instead and keeps its settings and its
+error log in that folder — handy on a USB drive.
 
 ## Using it
 
-<img src="docs/img/welcome.png" alt="First run: the welcome screen with the Escolher pasta button" width="900">
+<img src="docs/img/welcome.png" alt="First run: the welcome screen with the Choose folder button" width="900">
 
-1. Click the folder name at the top (or **Escolher pasta** on the welcome screen) and choose where your videos are.
-2. Open the gear icon → **Provedores** and fill in the keys of the providers you use. **Testar conexão**
+1. Click the folder name at the top (or **Choose folder** on the welcome screen) and choose where your videos are.
+2. Open the gear icon → **Providers** and fill in the keys of the providers you use. **Test connection**
    tells you right away whether each one works.
-3. Click a video and then **Buscar legendas** — or **Buscar para todos** for the whole list.
-4. Click **Baixar** on the subtitle you want, or **Baixar melhores** to get the top one for every video
+3. Click a video and then **Search subtitles** — or **Search for all** for the whole list.
+4. Click **Download** on the subtitle you want, or **Download best** to get the top one for every video
    that has no subtitle.
 
 The subtitle is saved in the same folder as the video, with the same name, so players pick it up on their
@@ -192,27 +193,38 @@ own. The language selector at the top changes the search language at any time.
 
 ## Settings
 
-Open them with the gear icon. Nothing is applied until you click **Salvar**.
+Open them with the gear icon. Nothing is applied until you click **Save**.
 
 | Section | Option | Default | What it does |
 |---|---|---|---|
-| Provedores | Switch of each provider | on | Leaves a provider out of the searches |
+| Providers | Switch of each provider | on | Leaves a provider out of the searches |
 | | Credentials | empty | API key, or e-mail and password, of each provider |
-| | Testar conexão | — | Checks the key or the login without saving |
-| Busca | Idioma das legendas | Português (Brasil) | Language searched; also available at the top of the window |
-| | Incluir subpastas | on | Looks for videos inside the folders of the chosen folder |
-| | Ocultar traduções automáticas | off | Hides machine-translated subtitles |
-| | Ocultar legendas para surdos (SDH) | off | Hides the ones that describe sounds, like `[music]` |
-| Download | Nome do arquivo | `Movie.srt` | `Movie.srt` or `Movie.pt-BR.srt` — with the language in the name, Plex, Jellyfin and Kodi identify it |
-| | Se o vídeo já tiver legenda | keep both | Saves the new one under another name, or replaces the old one |
-| Aparência | Tema | dark | Dark or light |
-| | Cor de destaque | amber | Amber, coral, red, pink, purple, blue, turquoise or green |
-| | Mostrar pôsteres | on | Shows the cover of the movie or series after a search |
+| | Test connection | — | Checks the key or the login without saving |
+| Search | Subtitle language | English | Language searched; also available at the top of the window |
+| | Include subfolders | on | Looks for videos inside the folders of the chosen folder |
+| | Hide machine translations | off | Hides machine-translated subtitles |
+| | Hide subtitles for the hearing impaired (SDH) | off | Hides the ones that describe sounds, like `[music]` |
+| Download | File name | `Movie.srt` | `Movie.srt` or `Movie.en.srt` — with the language in the name, Plex, Jellyfin and Kodi identify it |
+| | If the video already has a subtitle | keep both | Saves the new one under another name, or replaces the old one |
+| Appearance | Theme | dark | Dark or light |
+| | Accent color | amber | Amber, coral, red, pink, purple, blue, turquoise or green |
+| | Show posters | on | Shows the cover of the movie or series after a search |
+
+The interface language is not a setting: it is Portuguese when Windows is in Portuguese and English
+otherwise. The default subtitle language follows it (Portuguese (Brazil) or English).
 
 Everything is kept in `%APPDATA%\Subhound\config.json` (plain text; delete it to start over).
 
 > **Keys and passwords are stored unencrypted** in that file, readable by anyone with access to your
 > Windows user. Don't share it.
+
+## Command line
+
+| Argument | Effect |
+|---|---|
+| `--lang en` / `--lang pt` | Forces the interface language (by default it follows the Windows display language) |
+| `--atalho [folder]` | Creates the *Subhound* shortcut on the Desktop (or in the given folder) and exits |
+| `--autoteste <file>` | Opens the window, writes what was loaded to `<file>` as JSON and closes — used by the build to check the `.exe` |
 
 ## Supported files
 
@@ -226,24 +238,54 @@ Everything is kept in `%APPDATA%\Subhound\config.json` (plain text; delete it to
 
 | Symptom | What to do |
 |---|---|
-| A message asks to install a component | Run `python -m pip install -r requirements.txt` and open the program again |
-| Nothing happens when opening `subhound.pyw` | Read `%APPDATA%\Subhound\erro.log` — startup errors are written there |
+| *"Windows protected your PC"* on the first run | The `.exe` is not code-signed. Click **More info → Run anyway** |
+| A message says WebView2 was not found | Accept the offer to open Microsoft's page, install the *Evergreen* runtime and open Subhound again |
+| Nothing happens when opening the program | Read `%APPDATA%\Subhound\erro.log` (or `erro.log` next to the `.exe` in portable mode) — startup errors are written there |
 | A provider's tab shows a red **!** | Click it to read the error: wrong key, quota used up or the site is unreachable |
-| A "daily download limit reached" message (*Limite diário de downloads … atingido*) | It is the provider's daily quota for your account; the message says when it renews |
+| A "daily download limit reached" message | It is the provider's daily quota for your account; the message says when it renews |
 | The subtitle is out of sync | Prefer results marked *made for this file* or *same name*; otherwise try the next one in the list |
 
 A search that hits a dropped connection is tried up to three times before an error is shown.
 
-## Layout
+## Running from the source
+
+Requirements: **Windows 10 or 11** and **[Python](https://www.python.org/downloads/) 3.10 or newer**.
+
+```bat
+git clone https://github.com/gSalzmann/subhound.git
+cd subhound
+python -m pip install -r requirements.txt
+```
+
+Then double-click **`subhound.pyw`**. `criar-atalho.bat` creates the Desktop shortcut for this version.
+
+## Building
+
+```bat
+build.bat
+```
+
+It installs PyInstaller and produces `dist\Subhound.exe` (one file, with Python and the interface inside)
+and `dist\Subhound.exe.sha256`. `build.bat --testar` also opens the result in each language, in portable
+mode, and checks that the window loaded.
+
+Every push is built by [GitHub Actions](.github/workflows/build.yml), and each release's `Subhound.exe` is
+built there from the tagged source and published with its SHA-256.
+
+### Layout
 
 ```
 subhound.pyw      opens the window and connects the interface to the core
 nucleo.py         the core: providers, folder scanning, matching and settings (standard library only)
 ui/index.html     the whole interface (HTML, CSS and JavaScript in one file)
 ui/icone.ico      program icon (source: docs/img/icon.svg)
-criar-atalho.bat  creates the Desktop shortcut
+build.py          builds Subhound.exe with PyInstaller · build.bat calls it
+criar-atalho.bat  creates the Desktop shortcut when running from the source
 docs/img/         images used in this README
 ```
+
+The code and its comments are in Portuguese. Every text shown on screen is written in both languages, side
+by side: `t("texto em português", "English text")`.
 
 ## Privacy
 

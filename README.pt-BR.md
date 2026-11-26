@@ -8,19 +8,20 @@
 
 <p align="center">
   <b>Aponte para uma pasta de filmes e séries: ele busca em cinco provedores de legendas ao mesmo tempo e mostra qual legenda serve para cada arquivo.</b><br>
-  Uma janela de verdade, não um terminal — escolha, clique, pronto.
+  Uma janela de verdade, não um terminal. Sem instalador, sem Python — um único <code>.exe</code> de ~12 MB.
 </p>
 
 <p align="center">
-  <a href="https://github.com/gSalzmann/subhound/archive/refs/heads/main.zip"><img alt="Baixar ZIP" src="https://img.shields.io/badge/Baixar-ZIP-FF9F1C?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <br><sub>Windows 10/11 · precisa do Python 3.10+ · veja <a href="#instalação">Instalação</a></sub>
+  <a href="https://github.com/gSalzmann/subhound/releases/latest/download/Subhound.exe"><img alt="Baixar Subhound.exe" src="https://img.shields.io/badge/Baixar-Subhound.exe-FF9F1C?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <br><sub>Windows 10/11 x64 · <a href="https://github.com/gSalzmann/subhound/releases/latest">notas da versão</a> · compilado a partir do código pelo <a href="https://github.com/gSalzmann/subhound/actions/workflows/build.yml">GitHub Actions</a></sub>
 </p>
 
 <p align="center">
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
-  <img alt="Interface: pywebview + WebView2" src="https://img.shields.io/badge/interface-pywebview%20%2B%20WebView2-FF9F1C">
-  <img alt="5 provedores" src="https://img.shields.io/badge/provedores-5-2EA043">
+  <img alt="Portátil" src="https://img.shields.io/badge/port%C3%A1til-sem%20instala%C3%A7%C3%A3o-2EA043">
+  <img alt="5 provedores" src="https://img.shields.io/badge/provedores-5-FF9F1C">
+  <img alt="Português e inglês" src="https://img.shields.io/badge/interface-Portugu%C3%AAs%20%7C%20English-8957E5">
+  <img alt="Python + WebView2" src="https://img.shields.io/badge/Python-pywebview%20%2B%20WebView2-3776AB?logo=python&logoColor=white">
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-8B949E"></a>
 </p>
 
@@ -47,13 +48,15 @@ consultados.
 - 🧺 **Em lote**: *Buscar para todos* e *Baixar melhores* para todos os vídeos sem legenda
 - 📦 **Abre os pacotes para você**: temporadas em `.zip` ou `.rar` são extraídas e o episódio certo é escolhido
 - 🖼️ **Pôsteres e títulos**: identifica o filme ou a série e mostra a capa
-- 🌍 **Oito idiomas**: português (Brasil e Portugal), inglês, espanhol, francês, italiano, alemão e japonês — ou português e inglês juntos
+- 🌍 **Legendas em oito idiomas**: português (Brasil e Portugal), inglês, espanhol, francês, italiano, alemão e japonês — ou português e inglês juntos
 - 🎨 **Temas escuro e claro**, com oito cores de destaque
 - 🔑 **Suas contas, suas cotas**: mostra quantos downloads restam e pula o provedor cuja cota do dia acabou
+- 💾 **Portátil**: um `.exe`, nada para instalar; se quiser, guarda as configurações ao lado do `.exe`
+- 🌐 **Português e inglês**: segue o idioma de exibição do Windows automaticamente
 
 ## Capturas de tela
 
-<img src="docs/img/window.png" alt="Janela do Subhound: a lista de vídeos à esquerda e, para o filme selecionado, as legendas encontradas em cada provedor" width="900">
+<img src="docs/img/window.pt-BR.png" alt="Janela do Subhound: a lista de vídeos à esquerda e, para o filme selecionado, as legendas encontradas em cada provedor" width="900">
 
 À esquerda, os vídeos da pasta; à direita, todas as legendas encontradas para o vídeo selecionado, da que
 mais combina para a que menos combina. As abas coloridas filtram por provedor.
@@ -74,28 +77,28 @@ temporada*.
 
 ### Séries
 
-<img src="docs/img/series.png" alt="Um episódio de série com legendas de cinco provedores; dois episódios já baixados" width="900">
+<img src="docs/img/series.pt-BR.png" alt="Um episódio de série com legendas de cinco provedores; dois episódios já baixados" width="900">
 
 Os episódios são reconhecidos pelo nome do arquivo (`S01E02`, `1x02`…). Os vídeos baixados ganham a marca
 **Baixada**, e as abas *Sem legenda* e *Com legenda* atualizam as contagens na hora.
 
 ### Resultados conforme chegam
 
-<img src="docs/img/progressive.png" alt="Uma busca em andamento: três provedores já responderam e dois ainda estão girando" width="900">
+<img src="docs/img/progressive.pt-BR.png" alt="Uma busca em andamento: três provedores já responderam e dois ainda estão girando" width="900">
 
 Os provedores são consultados em paralelo. Os que já responderam mostram a contagem; os que ainda estão
 trabalhando mostram um indicador girando. A janela nunca trava durante a busca.
 
 ### Provedor que não achou nada
 
-<img src="docs/img/provider-empty.png" alt="A aba do Gestdown com 0 resultados e o motivo: ele só tem legendas de séries" width="900">
+<img src="docs/img/provider-empty.pt-BR.png" alt="A aba do Gestdown com 0 resultados e o motivo: ele só tem legendas de séries" width="900">
 
 O provedor sem resultados continua na barra, com **0**. Clique nele e o Subhound explica o motivo — por
 exemplo, o Gestdown só tem séries e o Legendas.net só tem português.
 
 ### Busca e download em lote
 
-<img src="docs/img/batch.png" alt="Busca em lote em andamento, com a barra de progresso no rodapé da lista" width="900">
+<img src="docs/img/batch.pt-BR.png" alt="Busca em lote em andamento, com a barra de progresso no rodapé da lista" width="900">
 
 **Buscar para todos** busca legendas para todos os vídeos da lista. **Baixar melhores** baixa a melhor
 legenda de cada vídeo sem legenda, depois de pedir confirmação. Se a cota diária de um provedor acabar no
@@ -105,11 +108,11 @@ meio, os vídeos seguintes recebem a melhor legenda dos outros provedores.
 
 | Provedores | Aparência |
 |:---:|:---:|
-| <img src="docs/img/settings-providers.png" alt="Configurações dos provedores: chave liga/desliga, chave de API, testar conexão" width="440"> | <img src="docs/img/settings-appearance.png" alt="Configurações de aparência: tema, cor de destaque, pôsteres" width="440"> |
+| <img src="docs/img/settings-providers.pt-BR.png" alt="Configurações dos provedores: chave liga/desliga, chave de API, testar conexão" width="440"> | <img src="docs/img/settings-appearance.pt-BR.png" alt="Configurações de aparência: tema, cor de destaque, pôsteres" width="440"> |
 
 ### Tema claro
 
-<img src="docs/img/light.png" alt="Tema claro com a cor de destaque azul" width="900">
+<img src="docs/img/light.pt-BR.png" alt="Tema claro com a cor de destaque azul" width="900">
 
 > As capturas são a interface real exibida com dados de exemplo (obras em domínio público e Creative
 > Commons), por isso nenhuma conta ou biblioteca de verdade aparece nelas.
@@ -153,32 +156,32 @@ por esse código em vez de adivinhar pelo nome do arquivo. Os resultados de cada
 momento em que ele responde. Um provedor que falha (chave errada, cota, rede) é avisado na própria aba e não
 interrompe os demais.
 
-## Instalação
+## Baixar e abrir
 
-Requisitos: **Windows 10 ou 11** e **[Python](https://www.python.org/downloads/) 3.10 ou mais novo**.
-A janela usa o WebView2, que já vem com o Windows 11 e com o Microsoft Edge.
+1. Baixe o [**Subhound.exe**](https://github.com/gSalzmann/subhound/releases/latest/download/Subhound.exe)
+   e coloque onde quiser — na Área de Trabalho, numa pasta de programas, num pendrive.
+2. Dê dois cliques. Não há nada para instalar e não precisa de Python.
 
-1. [Baixe o ZIP](https://github.com/gSalzmann/subhound/archive/refs/heads/main.zip) e extraia, ou clone o
-   repositório:
+Vale saber:
 
-   ```bat
-   git clone https://github.com/gSalzmann/subhound.git
-   ```
+- **SmartScreen do Windows**: o executável não tem assinatura digital, então a primeira abertura pode
+  mostrar *"O Windows protegeu o computador"*. Clique em **Mais informações → Executar assim mesmo**. Cada
+  versão vem com um `Subhound.exe.sha256` para conferir o download.
+- **WebView2**: a janela é desenhada pelo Microsoft Edge WebView2, que já vem no Windows 11 e chega com o
+  Edge no Windows 10. Se faltar, o Subhound avisa e oferece a página de download.
+- **Abertura**: o arquivo único se descompacta numa pasta temporária toda vez que abre, por isso leva alguns
+  segundos para aparecer.
+- **Atalho**: `Subhound.exe --atalho` cria o atalho *Subhound* na Área de Trabalho.
 
-2. Instale a única dependência (uma vez só):
+### Modo portátil
 
-   ```bat
-   python -m pip install -r requirements.txt
-   ```
-
-3. Dê dois cliques em **`subhound.pyw`**.
-
-Para ter um atalho **Subhound** na Área de Trabalho, com o ícone do programa, dê dois cliques em
-`criar-atalho.bat` (ou execute `python subhound.pyw --atalho`). O atalho pode ser fixado na barra de tarefas.
+Por padrão as configurações ficam em `%APPDATA%\Subhound`. Se houver um `config.json` na mesma pasta do
+`Subhound.exe` (um arquivo vazio basta), o Subhound usa esse e guarda as configurações e o registro de erros
+nessa pasta — prático num pendrive.
 
 ## Como usar
 
-<img src="docs/img/welcome.png" alt="Primeira abertura: a tela inicial com o botão Escolher pasta" width="900">
+<img src="docs/img/welcome.pt-BR.png" alt="Primeira abertura: a tela inicial com o botão Escolher pasta" width="900">
 
 1. Clique no nome da pasta, no topo (ou em **Escolher pasta** na tela inicial), e escolha onde estão os vídeos.
 2. Abra a engrenagem → **Provedores** e preencha as chaves dos provedores que você usa. O **Testar conexão**
@@ -209,10 +212,21 @@ Abra pela engrenagem. Nada é aplicado antes de clicar em **Salvar**.
 | | Cor de destaque | âmbar | Âmbar, coral, vermelho, rosa, roxo, azul, turquesa ou verde |
 | | Mostrar pôsteres | ligado | Exibe a capa do filme ou da série depois da busca |
 
+O idioma da interface não é uma opção: fica em português quando o Windows está em português e em inglês nos
+demais. O idioma padrão das legendas acompanha (Português (Brasil) ou inglês).
+
 Tudo fica em `%APPDATA%\Subhound\config.json` (texto simples; apague o arquivo para recomeçar).
 
 > **Chaves e senhas ficam salvas sem criptografia** nesse arquivo, legíveis por quem tiver acesso ao seu
 > usuário do Windows. Não o compartilhe.
+
+## Linha de comando
+
+| Argumento | Efeito |
+|---|---|
+| `--lang pt` / `--lang en` | Força o idioma da interface (o padrão é seguir o idioma de exibição do Windows) |
+| `--atalho [pasta]` | Cria o atalho *Subhound* na Área de Trabalho (ou na pasta indicada) e sai |
+| `--autoteste <arquivo>` | Abre a janela, grava em `<arquivo>` (JSON) o que foi carregado e fecha — usado pelo build para conferir o `.exe` |
 
 ## Arquivos aceitos
 
@@ -226,24 +240,55 @@ Tudo fica em `%APPDATA%\Subhound\config.json` (texto simples; apague o arquivo p
 
 | Sintoma | O que fazer |
 |---|---|
-| Aparece um aviso pedindo para instalar um componente | Execute `python -m pip install -r requirements.txt` e abra o programa de novo |
-| Nada acontece ao abrir o `subhound.pyw` | Leia `%APPDATA%\Subhound\erro.log` — os erros de inicialização são gravados ali |
+| *"O Windows protegeu o computador"* na primeira abertura | O `.exe` não tem assinatura digital. Clique em **Mais informações → Executar assim mesmo** |
+| Um aviso diz que o WebView2 não foi encontrado | Aceite abrir a página da Microsoft, instale o *Evergreen Runtime* e abra o Subhound de novo |
+| Nada acontece ao abrir o programa | Leia `%APPDATA%\Subhound\erro.log` (ou o `erro.log` ao lado do `.exe`, no modo portátil) — os erros de inicialização são gravados ali |
 | A aba de um provedor mostra um **!** vermelho | Clique nela para ler o erro: chave errada, cota esgotada ou site fora do ar |
 | "Limite diário de downloads … atingido" | É a cota diária do provedor para a sua conta; a mensagem diz quando ela renova |
 | A legenda está fora de sincronia | Prefira os resultados marcados como *feita para este arquivo* ou *nome igual*; senão, tente a próxima da lista |
 
 Uma busca que encontra a conexão interrompida é repetida até três vezes antes de mostrar erro.
 
-## Organização
+## Rodar pelo código-fonte
+
+Requisitos: **Windows 10 ou 11** e **[Python](https://www.python.org/downloads/) 3.10 ou mais novo**.
+
+```bat
+git clone https://github.com/gSalzmann/subhound.git
+cd subhound
+python -m pip install -r requirements.txt
+```
+
+Depois dê dois cliques em **`subhound.pyw`**. O `criar-atalho.bat` cria o atalho na Área de Trabalho para
+essa versão.
+
+## Gerar o executável
+
+```bat
+build.bat
+```
+
+Ele instala o PyInstaller e gera o `dist\Subhound.exe` (um arquivo só, com o Python e a interface dentro) e
+o `dist\Subhound.exe.sha256`. Com `build.bat --testar`, também abre o resultado em cada idioma, no modo
+portátil, e confere se a janela carregou.
+
+Todo envio ao repositório é compilado pelo [GitHub Actions](.github/workflows/build.yml), e o `Subhound.exe`
+de cada versão é gerado ali, a partir do código da tag, e publicado com o SHA-256.
+
+### Organização
 
 ```
 subhound.pyw      abre a janela e liga a interface ao núcleo
 nucleo.py         o núcleo: provedores, leitura das pastas, correspondência e configuração (só biblioteca padrão)
 ui/index.html     a interface inteira (HTML, CSS e JavaScript num arquivo)
 ui/icone.ico      ícone do programa (origem: docs/img/icon.svg)
-criar-atalho.bat  cria o atalho na Área de Trabalho
+build.py          gera o Subhound.exe com o PyInstaller · o build.bat chama ele
+criar-atalho.bat  cria o atalho na Área de Trabalho ao rodar pelo código-fonte
 docs/img/         imagens usadas neste README
 ```
+
+Todo texto mostrado na tela é escrito nas duas línguas, lado a lado:
+`t("texto em português", "English text")`.
 
 ## Privacidade
 

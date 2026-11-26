@@ -4,6 +4,23 @@
 
 All notable changes to Subhound. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] — 2026-11-26
+
+### Added
+- **English interface**: every text on screen and every provider message exists in English and Portuguese;
+  the program follows the Windows display language (`--lang en` / `--lang pt` forces one).
+- **`Subhound.exe`**: a single portable executable — no Python and no installer needed.
+- **Portable mode**: a `config.json` next to the program is used instead of `%APPDATA%\Subhound`.
+- A warning that offers the download page when Microsoft Edge WebView2 is missing.
+- Release builds by **GitHub Actions**, with `Subhound.exe.sha256`.
+
+### Changed
+- The default subtitle language follows the interface language (Portuguese (Brazil) or English).
+- Numbers follow the interface language (`18K` / `18 mil`, `1.21 GB` / `1,21 GB`).
+
+### Fixed
+- The first-run notice asked for credentials "to download movies and series"; it now says subtitles.
+
 ## [1.0.0] — 2026-11-26
 
 First release under the name **Subhound** (the program was called *Legendas* while it only searched
@@ -31,6 +48,23 @@ OpenSubtitles).
 ## 🇧🇷 Português
 
 Todas as mudanças relevantes do Subhound. As versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [1.1.0] — 26/11/2026
+
+### Adicionado
+- **Interface em inglês**: todo texto da tela e toda mensagem dos provedores existe em português e inglês;
+  o programa segue o idioma de exibição do Windows (`--lang pt` / `--lang en` força um deles).
+- **`Subhound.exe`**: um único executável portátil — sem Python e sem instalador.
+- **Modo portátil**: um `config.json` ao lado do programa é usado no lugar de `%APPDATA%\Subhound`.
+- Aviso que oferece a página de download quando o Microsoft Edge WebView2 não está instalado.
+- Versões compiladas pelo **GitHub Actions**, com `Subhound.exe.sha256`.
+
+### Alterado
+- O idioma padrão das legendas acompanha o idioma da interface (Português (Brasil) ou inglês).
+- Os números seguem o idioma da interface (`18 mil` / `18K`, `1,21 GB` / `1.21 GB`).
+
+### Corrigido
+- O aviso da primeira abertura pedia credenciais "para baixar filmes e séries"; agora fala em legendas.
 
 ## [1.0.0] — 26/11/2026
 
