@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" width="900" height="260" role="img" aria-label="Subhound — a hound that sniffs out the right subtitles for your videos">
+  <title>Subhound</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0E1014"/>
+      <stop offset="1" stop-color="#1F2430"/>
+    </linearGradient>
+    <linearGradient id="ambar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD25E"/>
+      <stop offset="1" stop-color="#FF9F1C"/>
+    </linearGradient>
+    <radialGradient id="brilho" cx="0.16" cy="0.5" r="0.45">
+      <stop offset="0" stop-color="#FFB02E" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#FFB02E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="900" height="260" rx="24" fill="url(#bg)"/>
+  <rect width="900" height="260" rx="24" fill="url(#brilho)"/>
+
+  <!-- O "hound": um cão farejador de perfil, com o focinho na trilha. -->
+  <g transform="translate(42 30) scale(3.05)">
+    <g transform="rotate(11 30 28)">
+      <animateTransform attributeName="transform" type="rotate" dur="7s" repeatCount="indefinite"
+        values="11 30 28; 14 30 28; 10 30 28; 14 30 28; 11 30 28; 11 30 28" keyTimes="0; 0.05; 0.1; 0.15; 0.2; 1"/>
+      <path fill="url(#ambar)" d="M13 41 C9 31 11 15 25 12 C32 10.5 38 14 40 20 L53 22.5 C56.5 22 59.5 24.5 59 28 C58.8 30 57.5 31 56.5 31.5 C57.5 35 55 39.5 50 39.5 C46 39.5 44 37.5 41 38 C36 39 33 44 27 45.5 C21 47 15 46 13 41 Z"/>
+      <path fill="#2A1B00" d="M53.5 22.6 C56.6 22 59.5 24.5 59 28 C58.8 30 57.5 31 56.5 31.5 C54 31.3 52 28.5 53.5 22.6 Z"/>
+      <circle cx="35" cy="21.3" r="1.9" fill="#1B1400"/>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" dur="7s" repeatCount="indefinite"
+          values="0 24 17; -5 24 17; 3 24 17; -4 24 17; 0 24 17; 0 24 17" keyTimes="0; 0.05; 0.1; 0.15; 0.22; 1"/>
+        <path fill="#D9780B" stroke="#12141A" stroke-width="1.5" stroke-linejoin="round" d="M21 17 C13 19 6 31 8.5 45 C9.5 51.5 16 53 19.5 47.5 C24 40 27 29 28 21 C28.3 17 24.5 15 21 17 Z"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- farejadas -->
+  <g fill="none" stroke="#FFD25E" stroke-width="4" stroke-linecap="round" opacity="0">
+    <animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;0.9;0;0.9;0;0" keyTimes="0;0.05;0.1;0.15;0.2;1"/>
+    <path d="M246 166 q10 6 8 18"/>
+    <path d="M262 160 q14 9 11 26"/>
+  </g>
+
+  <!-- "Sub" + "hound" -->
+  <text x="290" y="148" font-family="'Segoe UI Black','Arial Black','Helvetica Neue',Arial,sans-serif" font-size="104" font-weight="900" letter-spacing="-3"><tspan fill="#ECEEF3">Sub</tspan><tspan fill="#FFB52E">hound</tspan></text>
+
+  <!-- A trilha que ele segue é uma linha de legenda; cada cor é um provedor consultado. -->
+  <g fill="none" stroke-width="12" stroke-linecap="round">
+    <path d="M300 186 h46" stroke="#86EFAC"><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0.14;0.14;1;1;0.14" keyTimes="0;0.06;0.11;0.9;1"/></path>
+    <path d="M368 186 h92" stroke="#86EFAC"><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0.14;0.14;1;1;0.14" keyTimes="0;0.13;0.18;0.9;1"/></path>
+    <path d="M482 186 h30" stroke="#FACC15"><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0.14;0.14;1;1;0.14" keyTimes="0;0.20;0.25;0.9;1"/></path>
+    <path d="M534 186 h70" stroke="#FACC15"><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0.14;0.14;1;1;0.14" keyTimes="0;0.27;0.32;0.9;1"/></path>
+    <path d="M626 186 h44" stroke="#2DD4BF"><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0.14;0.14;1;1;0.14" keyTimes="0;0.34;0.39;0.9;1"/></path>
+    <path d="M692 186 h22" stroke="#3B82F6"><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0.14;0.14;1;1;0.14" keyTimes="0;0.41;0.46;0.9;1"/></path>
+    <path d="M736 186 h60" stroke="#3B82F6"><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0.14;0.14;1;1;0.14" keyTimes="0;0.48;0.53;0.9;1"/></path>
+    <path d="M818 186 h34" stroke="#7DD3FC"><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0.14;0.14;1;1;0.14" keyTimes="0;0.55;0.60;0.9;1"/></path>
+  </g>
+
+  <text x="294" y="232" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="18" fill="#8E96A8"><tspan fill="#ECEEF3" font-weight="600">sub</tspan>titles + <tspan fill="#FFB52E" font-weight="600">hound</tspan>: it tracks down the subtitle that fits each video.</text>
+</svg>
