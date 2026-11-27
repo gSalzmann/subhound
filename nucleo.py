@@ -6,6 +6,7 @@ Só usa a biblioteca padrão do Python. A interface fica em subhound.pyw + ui/.
 """
 
 import difflib
+import hashlib
 import http.client as http_client
 import io
 import json
@@ -21,10 +22,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 APP_NAME = "Subhound"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 USER_AGENT = f"{APP_NAME} v{APP_VERSION}"
 
 
@@ -373,6 +375,93 @@ def ordenar(opcoes):
 
 
 # ----------------------------------------------------------------------------
+# Limites de download
+# ----------------------------------------------------------------------------
+# Cada provedor tem um método cota(), que devolve o que se sabe do limite dele:
+#   {"provedor", "tipo", "limite", "restantes", "renova", "estimada"}
+# tipo: "downloads"    limite de downloads por dia
+#       "requisicoes"  limite de requisições (buscas e downloads juntos), sem saldo acompanhado
+#       "livre"        sem limite diário
+#       "sem_chave"    falta a credencial que libera o download
+#       "desconhecido" o provedor não informa o limite desta conta
+# "renova" é o instante (segundos desde 1970) em que a cota volta ao total e
+# "estimada" avisa que o saldo foi contado pelo programa, não informado pelo provedor.
+# O que o provedor informa a cada download (ou o que o programa conta, quando ele não
+# informa nada) fica anotado em cotas.json, ao lado do config.json, para continuar à
+# vista na próxima vez que o programa abrir.
+
+ARQ_COTAS = PASTA_CONFIG / "cotas.json"
+_trava_cotas = threading.Lock()
+
+
+def _marca(*partes):
+    """Identifica a conta sem guardar a credencial: a anotação de uma conta não vale para outra."""
+    return hashlib.sha256("|".join(partes).encode()).hexdigest()[:12]
+
+
+def _inteiro(valor):
+    """int para números e textos só de dígitos; None para o resto."""
+    if isinstance(valor, bool):
+        return None
+    if isinstance(valor, int):
+        return valor
+    return int(valor) if isinstance(valor, str) and valor.strip().isdigit() else None
+
+
+def _instante(texto):
+    """"2026-11-27T00:00:00.000Z" -> segundos desde 1970 (None se não for uma data)."""
+    try:
+        d = datetime.fromisoformat(str(texto).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return int((d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp())
+
+
+def _ler_cotas():
+    try:
+        d = json.loads(ARQ_COTAS.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def anotacao(provedor, conta):
+    """O que está anotado para esta conta do provedor ({} se nada, ou se era de outra conta)."""
+    a = _ler_cotas().get(provedor)
+    return a if isinstance(a, dict) and a.get("conta") == conta else {}
+
+
+def anotar_cota(provedor, conta, **dados):
+    with _trava_cotas:
+        tudo = _ler_cotas()
+        atual = tudo.get(provedor)
+        if not isinstance(atual, dict) or atual.get("conta") != conta:
+            atual = {}
+        tudo[provedor] = {**atual, **dados, "conta": conta, "visto": int(time.time())}
+        try:
+            PASTA_CONFIG.mkdir(parents=True, exist_ok=True)
+            ARQ_COTAS.write_text(json.dumps(tudo, indent=2), encoding="utf-8")
+        except OSError:
+            pass            # sem onde gravar, a cota só deixa de ser lembrada entre uma abertura e outra
+
+
+def nova_cota(provedor, tipo="downloads", limite=None, restantes=None, renova=None, estimada=False):
+    return {"provedor": provedor, "tipo": tipo, "limite": limite, "restantes": restantes,
+            "renova": renova, "estimada": estimada}
+
+
+def cota_anotada(provedor, conta):
+    """A cota conforme a última anotação. Passada a hora da renovação (ou um dia inteiro,
+    quando o provedor não diz a hora), o saldo voltou a ser o limite todo."""
+    a = anotacao(provedor, conta)
+    limite, restantes, renova = _inteiro(a.get("limite")), _inteiro(a.get("restantes")), _inteiro(a.get("renova"))
+    agora = time.time()
+    if (renova and renova <= agora) or (not renova and (_inteiro(a.get("visto")) or agora) < agora - 86400):
+        restantes, renova = limite, None
+    return nova_cota(provedor, limite=limite, restantes=restantes, renova=renova)
+
+
+# ----------------------------------------------------------------------------
 # OpenSubtitles.com
 # ----------------------------------------------------------------------------
 
@@ -407,8 +496,43 @@ class OpenSubtitles:
             resposta = _json(dados)
             if status >= 400:
                 msg = resposta.get("message") or dados.decode("utf-8", "replace")
-                raise ErroAPI(f"HTTP {status}: {str(msg)[:300]}")
+                erro = ErroAPI(f"HTTP {status}: {str(msg)[:300]}")
+                erro.resposta = resposta        # a recusa por cota traz o saldo e a hora da renovação
+                raise erro
             return resposta
+
+    @property
+    def conta(self):
+        return _marca(self.api_key, self.usuario)
+
+    def _anotar(self, r):
+        """Guarda o saldo que vem na resposta de um download (ou na recusa por cota esgotada)."""
+        restantes, feitos = _inteiro(r.get("remaining")), _inteiro(r.get("requests"))
+        if restantes is None:
+            return
+        dados = {"restantes": max(0, restantes), "renova": _instante(r.get("reset_time_utc"))}
+        if feitos is not None and feitos + restantes > 0:
+            dados["limite"] = feitos + restantes        # downloads já contados + os que faltam
+        anotar_cota(self.id, self.conta, **dados)
+
+    def cota(self, consultar=True):
+        if not self.api_key:
+            return nova_cota(self.id, "sem_chave")
+        if consultar and self.usuario and self.senha:
+            # Com login a API informa o saldo da conta. Sem login ele só vem na resposta de um download.
+            try:
+                if not self.token:
+                    self.login()
+                d = self._req("GET", "/infos/user").get("data") or {}
+                restantes = _inteiro(d.get("remaining_downloads"))
+                if restantes is not None:
+                    dados = {"restantes": max(0, restantes), "renova": _instante(d.get("reset_time_utc"))}
+                    if _inteiro(d.get("allowed_downloads")):
+                        dados["limite"] = _inteiro(d.get("allowed_downloads"))
+                    anotar_cota(self.id, self.conta, **dados)
+            except ErroAPI:
+                pass
+        return cota_anotada(self.id, self.conta)
 
     def login(self):
         if not (self.usuario and self.senha):
@@ -536,7 +660,12 @@ class OpenSubtitles:
                 aviso = t(f"Não consegui entrar no OpenSubtitles com seu usuário ({e}). Baixando sem login.",
                               f"Could not log in to OpenSubtitles with your user ({e}). Downloading without login.")
                 self.senha = ""
-        r = self._req("POST", "/download", corpo={"file_id": int(ref)})
+        try:
+            r = self._req("POST", "/download", corpo={"file_id": int(ref)})
+        except ErroAPI as e:
+            self._anotar(getattr(e, "resposta", None) or {})
+            raise
+        self._anotar(r)
         link = r.get("link")
         if not link:
             raise ErroAPI(r.get("message") or t("O OpenSubtitles não retornou o link de download.",
@@ -545,8 +674,7 @@ class OpenSubtitles:
         if status >= 400:
             raise ErroAPI(t(f"O link de download falhou (HTTP {status}).", f"The download link failed (HTTP {status})."))
         ext = os.path.splitext(r.get("file_name") or "")[1].lower()
-        return conteudo, ext if ext in EXTENSOES_LEGENDA else ".srt", {
-            "restantes": r.get("remaining"), "renova": r.get("reset_time"), "aviso": aviso}
+        return conteudo, ext if ext in EXTENSOES_LEGENDA else ".srt", {"aviso": aviso}
 
 
 # ----------------------------------------------------------------------------
@@ -556,6 +684,7 @@ class OpenSubtitles:
 class SubDL:
     id = "subdl"
     nome = "SubDL"
+    LIMITE_GRATIS = 50                        # downloads por dia na chave gratuita
     IDIOMAS = {"pt-br": "BR_PT", "pt-pt": "PT", "en": "EN", "es": "ES",
                "fr": "FR", "it": "IT", "de": "DE", "ja": "JA"}
     ROTULOS = {"BR_PT": "pt-BR", "PT": "pt-PT", "EN": "en", "ES": "es",
@@ -592,6 +721,64 @@ class SubDL:
             raise ErroAPI(t("Informe a chave de API.", "Enter the API key."))
         self._req({"film_name": "the matrix", "type": "movie", "languages": "EN", "subs_per_page": 1})
         return t("Chave válida.", "Valid key.")
+
+    @property
+    def conta(self):
+        return _marca(self.api_key)
+
+    # O SubDL só fala da cota quando ela acaba: a recusa (429) traz o limite e a hora da renovação.
+    # Enquanto há saldo ele não informa nada, então o programa conta os downloads que fez no dia.
+    # A cota vira à meia-noite UTC.
+
+    @staticmethod
+    def _dia():
+        return time.strftime("%Y-%m-%d", time.gmtime())
+
+    def _contar(self):
+        """Mais um download feito hoje."""
+        a = anotacao(self.id, self.conta)
+        feitos = ((_inteiro(a.get("baixadas")) or 0) if a.get("dia") == self._dia() else 0) + 1
+        limite = _inteiro(a.get("limite")) or self.LIMITE_GRATIS
+        # passou com folga do limite e o download ainda funciona: esta conta não tem o limite (SubDL Pro)
+        anotar_cota(self.id, self.conta, dia=self._dia(), baixadas=feitos, esgotada=False,
+                    livre=bool(a.get("livre")) or feitos > limite + 5)
+
+    def _esgotou(self, cab):
+        """Guarda o que a recusa por cota esgotada informa. Devolve False se a recusa foi por outro motivo."""
+        if _inteiro(cab.get("x-ratelimit-remaining")) != 0:
+            return False
+        a = anotacao(self.id, self.conta)
+        renova = _instante(cab.get("x-ratelimit-reset"))
+        if not renova and _inteiro(cab.get("retry-after")):
+            renova = int(time.time()) + _inteiro(cab.get("retry-after"))
+        anotar_cota(self.id, self.conta, dia=self._dia(), esgotada=True, livre=False, renova=renova,
+                    baixadas=(_inteiro(a.get("baixadas")) or 0) if a.get("dia") == self._dia() else 0,
+                    limite=_inteiro(cab.get("x-ratelimit-limit")) or _inteiro(a.get("limite")))
+        return True
+
+    def cota(self, consultar=True):
+        if consultar:
+            # Pedido só dos cabeçalhos (HEAD) de um arquivo que não existe: nada é baixado. Com a cota
+            # esgotada vem a recusa com o limite e a renovação; com saldo vem só um "não encontrado".
+            try:
+                url = "https://dl.subdl.com/subtitle/0-0.zip?" + urllib.parse.urlencode({"api_key": self.api_key})
+                status, cab, _ = http(url, "HEAD", timeout=15)
+                if status == 429:
+                    self._esgotou(cab)
+                elif status == 404 and anotacao(self.id, self.conta).get("esgotada"):
+                    anotar_cota(self.id, self.conta, esgotada=False)       # a cota renovou
+            except ErroAPI:
+                pass
+        a = anotacao(self.id, self.conta)
+        if a.get("livre"):
+            return nova_cota(self.id, "livre")
+        de_hoje = a.get("dia") == self._dia()
+        limite = _inteiro(a.get("limite")) or self.LIMITE_GRATIS
+        meia_noite = (int(time.time()) // 86400 + 1) * 86400
+        if de_hoje and a.get("esgotada"):
+            return nova_cota(self.id, limite=limite, restantes=0, renova=_inteiro(a.get("renova")) or meia_noite)
+        feitos = (_inteiro(a.get("baixadas")) or 0) if de_hoje else 0
+        return nova_cota(self.id, limite=limite, restantes=max(0, limite - feitos), renova=meia_noite, estimada=True)
 
     def buscar(self, video, info, idiomas, obra=None):
         codigos = [self.IDIOMAS[i] for i in idiomas.split(",") if i in self.IDIOMAS]
@@ -642,6 +829,7 @@ class SubDL:
         if status >= 400:
             erro = str(_json(conteudo).get("error") or "")
             if status == 429 and "rate" not in erro:
+                self._esgotou(cab)
                 limite = cab.get("x-ratelimit-limit")
                 espera = cab.get("retry-after")
                 horas = max(1, round(int(espera) / 3600)) if str(espera).isdigit() else None
@@ -653,9 +841,9 @@ class SubDL:
                               "SubDL asked to slow down. Wait a moment and try again."))
             detalhe = f"HTTP {status}{' ' + erro if erro else ''}"
             raise ErroAPI(t(f"O SubDL recusou o download ({detalhe}).", f"SubDL refused the download ({detalhe})."))
+        self._contar()
         dados, ext = desempacotar(conteudo, video, info, "SubDL")
-        restantes = cab.get("x-ratelimit-remaining")
-        return dados, ext or ".srt", {"restantes": int(restantes) if str(restantes).isdigit() else None}
+        return dados, ext or ".srt", {}
 
 
 def desempacotar(conteudo, video, info, origem):
@@ -732,6 +920,7 @@ class LegendasNet:
     id = "legendasnet"
     nome = "Legendas.net"
     BASE = "https://legendas.net"
+    LIMITE_GRATIS = 15                        # downloads por dia na conta gratuita
 
     def __init__(self, email="", senha=""):
         self.email = (email or "").strip()
@@ -791,6 +980,37 @@ class LegendasNet:
                               "Logged in. Free account: 15 downloads per day.")
         return t("Login feito.", "Logged in.")
 
+    @property
+    def conta(self):
+        return _marca(self.email.lower())
+
+    def _contar(self, esgotou=False):
+        """O site não informa o saldo: o programa conta os downloads que ele mesmo fez no dia."""
+        hoje = time.strftime("%Y-%m-%d")
+        a = anotacao(self.id, self.conta)
+        de_hoje = a.get("dia") == hoje
+        if esgotou:
+            anotar_cota(self.id, self.conta, dia=hoje, esgotada=True,
+                        baixadas=(_inteiro(a.get("baixadas")) or 0) if de_hoje else 0)
+        else:   # um download que deu certo depois do aviso de limite mostra que a cota renovou
+            renovou = not de_hoje or a.get("esgotada")
+            anotar_cota(self.id, self.conta, dia=hoje, esgotada=False,
+                        baixadas=1 if renovou else (_inteiro(a.get("baixadas")) or 0) + 1)
+
+    def cota(self, consultar=True):
+        if consultar and self.tipo_conta is None:
+            try:
+                self._login()                     # o login diz se a conta é a gratuita
+            except ErroAPI:
+                pass
+        if self.tipo_conta not in (None, "0"):
+            return nova_cota(self.id, "desconhecido")
+        a = anotacao(self.id, self.conta)
+        de_hoje = a.get("dia") == time.strftime("%Y-%m-%d")
+        feitos = (_inteiro(a.get("baixadas")) or 0) if de_hoje else 0
+        restantes = 0 if de_hoje and a.get("esgotada") else max(0, self.LIMITE_GRATIS - feitos)
+        return nova_cota(self.id, limite=self.LIMITE_GRATIS, restantes=restantes, estimada=True)
+
     def buscar(self, video, info, idiomas, obra=None):
         if not any(i.startswith("pt") for i in idiomas.split(",")):
             return []                             # o site só tem legendas em português
@@ -842,10 +1062,12 @@ class LegendasNet:
             conteudo, ext = desempacotar(dados, video, info, "Legendas.net")
             if ext is None:
                 ext = os.path.splitext(urllib.parse.urlparse(ref).path)[1].lower()
+            self._contar()
             return conteudo, ext if ext in EXTENSOES_LEGENDA else ".srt", {}
         msg = str(_json(dados).get("message") or _json(dados).get("msg") or f"HTTP {status}")
         if "limit" in msg.lower():
             # O site responde 200 com um JSON quando a cota diária acaba.
+            self._contar(esgotou=True)
             raise ErroAPI(t("Limite diário de downloads do Legendas.net atingido (15 por dia na conta gratuita).",
                               "Daily download limit reached on Legendas.net (15 per day on the free account)."))
         raise ErroAPI(t(f"Legendas.net: não foi possível baixar ({msg}).", f"Legendas.net: the download failed ({msg})."))
@@ -898,6 +1120,11 @@ class SubSource:
             raise ErroAPI(t("Informe a chave de API.", "Enter the API key."))
         self._get("/movies/search", {"searchType": "imdb", "imdb": "tt0133093"})
         return t("Chave válida.", "Valid key.")
+
+    def cota(self, consultar=True):
+        # A documentação fala em requisições (buscas e downloads juntos): 7.200 por dia na
+        # chave gratuita. Não há cota própria de downloads, e o saldo não é acompanhado.
+        return nova_cota(self.id, "requisicoes", limite=7200)
 
     def _achar_obra(self, info, obra):
         """Descobre o identificador da obra no SubSource (por IMDb; se não der, pelo título)."""
@@ -1022,6 +1249,9 @@ class Gestdown:
             raise ErroAPI(t(f"O Gestdown respondeu de forma inesperada (HTTP {status}).",
                               f"Gestdown gave an unexpected answer (HTTP {status})."))
         return t("Serviço respondendo. Não precisa de conta.", "The service is up. No account needed.")
+
+    def cota(self, consultar=True):
+        return nova_cota(self.id, "livre")
 
     def _achar_serie(self, info, obra):
         consulta = info["query"]

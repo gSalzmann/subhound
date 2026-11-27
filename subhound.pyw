@@ -259,12 +259,28 @@ class Api:
             destino = nucleo.destino_legenda(video, idioma, ext, c["idioma_no_nome"], c["substituir"])
             nucleo.gravar_legenda(destino, conteudo)
         except nucleo.ErroAPI as e:
-            return {"ok": False, "erro": str(e)}
+            return {"ok": False, "erro": str(e), "cota": self._cota(p, False)}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "erro": t(f"Erro inesperado: {e}", f"Unexpected error: {e}")}
         self._videos[int(i)]["tem_legenda"] = True
         return {"ok": True, "arquivo": destino.name, "provedor": provedor,
-                "restantes": extra.get("restantes"), "renova": extra.get("renova"), "aviso": extra.get("aviso")}
+                "cota": self._cota(p, False), "aviso": extra.get("aviso")}
+
+    # ---------- limites de download ----------
+
+    @staticmethod
+    def _cota(p, consultar):
+        try:
+            return p.cota(consultar)
+        except Exception as e:  # noqa: BLE001 - o limite é só informativo: nunca derruba um download
+            print("cota:", e)
+            return None
+
+    def cota(self, provedor):
+        """O limite de downloads de UM provedor. A página chama uma vez por provedor, em paralelo."""
+        p = self._obter_provedores().get(provedor)
+        cota = self._cota(p, True) if p is not None else None
+        return {"ok": cota is not None, "cota": cota}
 
 
 def criar_atalho(pasta=None):
@@ -330,11 +346,16 @@ def autoteste(janela, arquivo):
             if janela.evaluate_js("document.body.classList.contains('pronto')"):
                 break
             time.sleep(0.25)
+        for _ in range(60):     # os limites de download chegam logo depois, um provedor por vez
+            if janela.evaluate_js("!!S.provIds && S.provIds.every(id => S.cotas[id] && !S.cotas[id].carregando)"):
+                break
+            time.sleep(0.25)
         dados = janela.evaluate_js(
             "({ok: document.body.classList.contains('pronto'), titulo: document.title, lingua: LINGUA,"
             " lang: document.documentElement.lang, versao: S.cfg.versao, config: S.cfg.arquivo_config,"
             " botao: (document.querySelector('#heroi button, #rodape button') || {}).innerText || '',"
-            " logo: !!document.querySelector('.logo .marca-svg'), motor: navigator.userAgent})")
+            " logo: !!document.querySelector('.logo .marca-svg'), motor: navigator.userAgent,"
+            " limites: [...document.querySelectorAll('#cotas .cota')].map(e => e.innerText.trim())})")
     except Exception as e:  # noqa: BLE001
         dados = {"ok": False, "erro": str(e)}
     dados["portatil"] = nucleo.PORTATIL

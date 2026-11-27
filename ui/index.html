@@ -89,9 +89,40 @@ h1, h2, h3 { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; }
 .alternar[aria-pressed="true"] { color: var(--accent-texto); background: var(--accent-suave); border-color: transparent; }
 .espaco { flex: 1; }
 
-.cota { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 99px;
-  background: var(--verde-suave); color: var(--verde); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.cota.baixa { background: var(--vermelho-suave); color: var(--vermelho); }
+/* limites de download: uma pastilha por provedor ativo; clicar abre o painel com os detalhes */
+.cotas-area { position: relative; flex: none; }
+.cotas { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface); transition: border-color .15s; }
+.cotas:hover, .cotas[aria-expanded="true"] { border-color: var(--border-forte); }
+.cotas > .ic { color: var(--muted); font-size: 15px; margin: 0 2px 0 7px; }
+.cota { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: 7px;
+  font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cota .nome { color: var(--muted); display: none; }
+.cota b { font-weight: 600; }
+.cota i { font-style: normal; color: var(--muted); margin-left: -6px; }
+.cota.baixa b, .cota.zerada b { color: var(--vermelho); }
+.cota.zerada { background: var(--vermelho-suave); }
+.cota.apagada b { color: var(--muted); font-weight: 500; }
+.cota .giro { font-size: 11px; color: var(--muted); }
+@media (min-width: 1500px) { .cota .nome { display: inline; } }
+@media (max-width: 1120px) { .cota i, .cotas > .ic { display: none; } .cota { padding: 0 7px; } }
+@media (max-width: 1040px) { .alternar span { display: none; } }     /* janela estreita: sobra lugar para a pasta */
+
+.cotas-painel { position: absolute; right: 0; top: calc(100% + 8px); width: 350px; z-index: 15; padding: 14px 16px 6px;
+  border-radius: 14px; background: var(--surface); border: 1px solid var(--border-forte); box-shadow: var(--sombra);
+  animation: subir .16s ease; }
+.cotas-painel h3 { display: flex; align-items: center; justify-content: space-between; font-size: 14.5px; font-weight: 600; }
+.cotas-painel h3 .btn-icone { width: 28px; height: 28px; font-size: 14px; border-radius: 8px; margin: -4px -6px -4px 0; }
+.cotas-painel .sub { color: var(--muted); font-size: 12.5px; margin: 2px 0 10px; }
+.cota-linha { padding: 10px 0; border-top: 1px solid var(--border); }
+.cota-linha .cab { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.cota-linha .cab b { flex: 1; font-weight: 600; }
+.cota-linha .cab span:last-child { font-variant-numeric: tabular-nums; color: var(--text); }
+.cota-linha.baixa .cab span:last-child, .cota-linha.zerada .cab span:last-child { color: var(--vermelho); font-weight: 600; }
+.cota-linha .barra { height: 5px; border-radius: 9px; background: var(--surface-3); margin: 8px 0 2px; overflow: hidden; }
+.cota-linha .barra div { height: 100%; border-radius: 9px; background: var(--verde); }
+.cota-linha.baixa .barra div { background: var(--vermelho); }
+.cota-linha p { color: var(--muted); font-size: 12.5px; margin-top: 5px; }
 
 .seletor { position: relative; display: flex; align-items: center; height: 36px; border-radius: 10px;
   background: var(--surface); border: 1px solid var(--border); flex: none; }
@@ -400,7 +431,10 @@ main:not(.so-heroi) #heroi { display: none; }
       <i data-ic="camadas"></i><span data-en="Subfolders">Subpastas</span>
     </button>
     <div class="espaco"></div>
-    <div class="cota" id="cota" hidden></div>
+    <div class="cotas-area" id="cotasArea" hidden>
+      <button class="cotas" id="cotas" aria-expanded="false" title="Limites de download dos provedores" data-en-title="Download limits of the providers"></button>
+      <div class="cotas-painel" id="cotasPainel" hidden></div>
+    </div>
     <label class="seletor" title="Idioma das legendas" data-en-title="Subtitle language">
       <i data-ic="globo"></i><select id="selIdioma"></select><i class="seta" data-ic="seta"></i>
     </label>
@@ -578,7 +612,7 @@ function avisar(tipo, texto, ms = 5500) {
 
 /* ───────────── Estado ───────────── */
 const S = { cfg: null, provIds: null, videos: [], sel: null, manter: null, filtro: 'todos', provFiltro: 'todos',
-  texto: '', lote: null, cota: null, lendo: false, pastaErro: null };
+  texto: '', lote: null, cotas: {}, cotasEm: 0, lendo: false, pastaErro: null };
 const selecionado = () => S.videos.find(v => v.i === S.sel) || null;
 const algumProvedorPronto = () => !!(S.cfg.os_ativo || S.cfg.gestdown_ativo ||
   (S.cfg.subdl_ativo && S.cfg.subdl_api_key) ||
@@ -634,16 +668,108 @@ function desenharTopo() {
   $('#btnSub').setAttribute('aria-pressed', c.subpastas);
   $('#btnTema').innerHTML = ic(c.tema === 'claro' ? 'lua' : 'sol');
   $('#selIdioma').innerHTML = opcoesIdioma(c.idioma);
-  const cota = $('#cota');
-  cota.hidden = !S.cota;
-  if (S.cota) {
-    cota.classList.toggle('baixa', S.cota.restantes <= 5);
-    const nome = (PROVEDORES[S.cota.provedor] || {}).nome || '';
-    cota.innerHTML = ic('baixar') + t(`${S.cota.restantes} restantes no ${esc(nome)}`, `${S.cota.restantes} left on ${esc(nome)}`);
-    cota.title = t(`Downloads que ainda pode fazer hoje no ${nome}`, `Downloads you can still make today on ${nome}`)
-      + (S.cota.renova ? t('. A cota renova em ', '. The quota renews in ') + S.cota.renova : '');
-  }
+  desenharCotas();
 }
+
+/* ───────────── Limites de download ───────────── */
+// S.cotas[provedor] = o que o núcleo sabe do limite ({ tipo, limite, restantes, renova, estimada }; ver
+// "Limites de download" no nucleo.py), mais "carregando" enquanto a consulta não volta.
+const milhar = n => Number(n).toLocaleString(LINGUA === 'pt' ? 'pt-BR' : 'en-US');
+function emQuanto(instante) {
+  const min = Math.max(1, Math.round((instante * 1000 - Date.now()) / 60000)), h = Math.floor(min / 60), m = min % 60;
+  return t('em ', 'in ') + (h ? `${h} h` + (m ? ` ${m} min` : '') : `${m} min`);
+}
+// Como mostrar a cota de um provedor: valor e sufixo da pastilha, resumo e notas do painel.
+function lerCota(id) {
+  const c = S.cotas[id] || {};
+  const r = { valor: '?', sufixo: '', classe: 'apagada', fracao: null, resumo: '', notas: [] };
+  if (c.tipo === 'livre') Object.assign(r, { valor: '∞', classe: '', resumo: t('Sem limite diário', 'No daily limit') });
+  else if (c.tipo === 'requisicoes') Object.assign(r, { valor: milhar(c.limite), sufixo: t('/dia', '/day'), classe: '',
+    resumo: t(`${milhar(c.limite)} requisições por dia`, `${milhar(c.limite)} requests per day`),
+    notas: [t('Limite da chave gratuita. Buscas e downloads contam juntos, e o saldo não é acompanhado.',
+      'Free key limit. Searches and downloads count together, and the balance is not tracked.')] });
+  else if (c.tipo === 'sem_chave') Object.assign(r, { valor: '—', resumo: t('Sem chave de API', 'No API key'),
+    notas: [t('Sem a chave, só a busca funciona. Informe-a em Configurações → Provedores.',
+      'Without the key only searching works. Enter it in Settings → Providers.')] });
+  else if (c.tipo === 'desconhecido') Object.assign(r, { resumo: t('Limite não informado', 'Limit not reported'),
+    notas: [t('O provedor não informa o limite desta conta.', 'The provider does not report the limit of this account.')] });
+  else if (c.tipo === 'downloads' && c.restantes == null) Object.assign(r, { resumo: t('Saldo ainda desconhecido', 'Balance not known yet'),
+    notas: [t('Este provedor só informa o saldo na resposta de um download: ele aparece aqui depois do primeiro.',
+      'This provider only reports the balance in the answer to a download: it shows up here after the first one.')] });
+  else if (c.tipo === 'downloads') {
+    const n = (c.estimada ? '~' : '') + c.restantes;
+    r.valor = n;
+    r.sufixo = c.limite ? '/' + c.limite : '';
+    r.fracao = c.limite ? Math.min(1, c.restantes / c.limite) : null;
+    r.classe = c.restantes <= 0 ? 'zerada' : (c.limite ? c.restantes / c.limite <= .2 : c.restantes <= 5) ? 'baixa' : '';
+    r.resumo = c.limite ? t(`${n} de ${c.limite} downloads restantes`, `${n} of ${c.limite} downloads left`)
+      : t(`${n} downloads restantes`, `${n} downloads left`);
+    if (c.renova) r.notas.push(t(`Renova ${emQuanto(c.renova)}.`, `Renews ${emQuanto(c.renova)}.`));
+    if (c.estimada) r.notas.push(t('Estimativa: este provedor não informa o saldo, então o Subhound conta os downloads que ele mesmo fez hoje.',
+      'Estimate: this provider does not report the balance, so Subhound counts the downloads it made today.'));
+  }
+  else if (c.carregando) Object.assign(r, { valor: null, resumo: t('Consultando…', 'Checking…') });
+  else r.resumo = t('Não foi possível consultar', 'Could not check');
+  return r;
+}
+const comCota = () => (S.provIds || []).filter(id => S.cotas[id] && PROVEDORES[id]);
+function desenharCotas() {
+  const ids = comCota();
+  $('#cotasArea').hidden = !ids.length;
+  $('#cotas').innerHTML = ic('baixar') + ids.map(id => {
+    const p = PROVEDORES[id], k = lerCota(id);
+    return `<span class="cota ${k.classe}" style="--pc:${p.cor}" title="${esc([p.nome + ': ' + k.resumo + '.', ...k.notas].join(' '))}">
+      <span class="ponto"></span><span class="nome">${p.nome}</span>${k.valor == null ? '<span class="giro"></span>'
+        : `<b>${esc(k.valor)}</b>${k.sufixo ? `<i>${esc(k.sufixo)}</i>` : ''}`}</span>`;
+  }).join('');
+  if (!ids.length) abrirCotas(false);
+  else if (!$('#cotasPainel').hidden) desenharPainelCotas();
+}
+function desenharPainelCotas() {
+  $('#cotasPainel').innerHTML = `
+    <h3>${t('Limites de download', 'Download limits')}
+      <button class="btn-icone" data-acao="atualizar-cotas" title="${t('Consultar de novo', 'Check again')}">${ic('atualizar')}</button></h3>
+    <p class="sub">${t('O que cada provedor ainda deixa baixar hoje.', 'What each provider still lets you download today.')}</p>`
+    + comCota().map(id => {
+      const p = PROVEDORES[id], k = lerCota(id);
+      return `<div class="cota-linha ${k.classe}" style="--pc:${p.cor}">
+        <div class="cab"><span class="ponto"></span><b>${p.nome}</b><span>${esc(k.resumo)}</span></div>
+        ${k.fracao != null ? `<div class="barra"><div style="width:${Math.round(k.fracao * 100)}%"></div></div>` : ''}
+        ${k.notas.map(n => `<p>${esc(n)}</p>`).join('')}</div>`;
+    }).join('');
+}
+function abrirCotas(abrir) {
+  $('#cotasPainel').hidden = !abrir;
+  $('#cotas').setAttribute('aria-expanded', !!abrir);
+  if (!abrir) return;
+  desenharPainelCotas();
+  if (Date.now() - S.cotasEm > 60000) atualizarCotas();
+}
+// Consulta o limite dos provedores ativos (ou só dos pedidos), cada um por si: a pastilha de um
+// provedor aparece assim que ele responde, sem esperar os outros.
+async function atualizarCotas(so) {
+  const ativos = await provedoresAtivos();
+  for (const id of Object.keys(S.cotas)) if (!ativos.includes(id)) delete S.cotas[id];
+  const ids = ativos.filter(id => !so || so.includes(id));
+  for (const id of ids) S.cotas[id] = { ...S.cotas[id], carregando: true };
+  if (!so) S.cotasEm = Date.now();
+  desenharCotas();
+  await Promise.all(ids.map(async id => {
+    const r = await chamar('cota', id);
+    // se a consulta falhar, fica o que já se sabia
+    S.cotas[id] = r.ok && r.cota ? r.cota : { ...S.cotas[id], carregando: false };
+    desenharCotas();
+  }));
+}
+// A cada minuto: refaz os textos ("renova em…"), consulta de novo as cotas que acabaram de renovar
+// e, de quinze em quinze minutos, todas (os downloads podem ter sido feitos em outro programa).
+setInterval(() => {
+  if (!S.cfg || document.hidden) return;
+  const renovadas = Object.keys(S.cotas).filter(id => S.cotas[id].renova && S.cotas[id].renova * 1000 <= Date.now());
+  if (Date.now() - S.cotasEm > 15 * 60000) atualizarCotas();
+  else if (renovadas.length) atualizarCotas(renovadas);
+  else desenharCotas();
+}, 60000);
 
 function desenharHeroi() {
   const mostrar = !S.videos.length;
@@ -932,10 +1058,10 @@ async function baixarOpcao(v, o, silencioso) {
   if (!o || o.estado) return { ok: false, erro: 'ocupado' };
   o.estado = 'baixando'; atualizar(v);
   const r = await chamar('baixar', v.i, o.provedor, o.ref, o.idioma || S.cfg.idioma.split(',')[0]);
+  if (r.cota) { S.cotas[o.provedor] = r.cota; desenharCotas(); }     // o saldo do provedor depois deste download
   if (r.ok) {
     o.estado = 'baixada'; v.tem_legenda = true; v.baixada = r.arquivo;
     if (v.i === S.sel) S.manter = v.i;
-    if (r.restantes != null) { S.cota = { provedor: r.provedor, restantes: r.restantes, renova: r.renova }; desenharTopo(); }
     if (r.aviso) avisar('info', r.aviso);
     if (!silencioso) avisar('ok', t(`Legenda salva ao lado do vídeo: ${r.arquivo}`, `Subtitle saved next to the video: ${r.arquivo}`));
   } else {
@@ -1167,7 +1293,7 @@ async function salvarConfig(F) {
   const mudou = k => antes[k] !== dados[k];
   S.cfg = { ...antes, ...dados };
   fecharModal();
-  if (CHAVES_CONTA.some(mudou)) S.provIds = null;      // a lista de provedores ativos mudou
+  if (CHAVES_CONTA.some(mudou)) { S.provIds = null; S.cotas = {}; atualizarCotas(); }      // a lista de provedores ativos mudou
   if (CHAVES_CONTA.some(mudou) || mudou('idioma')) limparResultados(); else refiltrar();
   desenharTudo();
   avisar('ok', t('Configurações salvas.', 'Settings saved.'), 2500);
@@ -1178,6 +1304,8 @@ async function salvarConfig(F) {
 document.addEventListener('click', e => {
   if (e.target.closest('[data-fechar]') || e.target.id === 'fundo-modal') return fecharModal();
   if (e.target.closest('#fundo-modal')) return;       // as janelas tratam os próprios cliques
+  if (e.target.closest('#cotas')) return abrirCotas($('#cotasPainel').hidden);
+  if (!e.target.closest('#cotasPainel')) abrirCotas(false);       // clicar fora fecha o painel dos limites
   const aba = e.target.closest('.aba');
   if (aba) {
     S.filtro = aba.dataset.filtro; S.manter = null;
@@ -1192,6 +1320,7 @@ document.addEventListener('click', e => {
     const v = selecionado();
     if (acao === 'pasta') escolherPasta();
     else if (acao === 'config') abrirConfig('provedores');
+    else if (acao === 'atualizar-cotas') atualizarCotas();
     else if (acao === 'buscar-todos') buscarTodos();
     else if (acao === 'baixar-todos') baixarTodos();
     else if (acao === 'cancelar-lote' && S.lote) { S.lote.cancelar = true; S.lote.texto = t('Cancelando…', 'Cancelling…'); desenharRodape(); }
@@ -1236,7 +1365,7 @@ $('#selIdioma').onchange = e => {
 $('#filtroTexto').oninput = e => { S.texto = e.target.value; desenharLista(); };
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') return fecharModal();
+  if (e.key === 'Escape') { abrirCotas(false); return fecharModal(); }
   if (!$('#fundo-modal').hidden || /INPUT|SELECT/.test(e.target.tagName)) return;
   const lista = visiveis(), pos = lista.findIndex(v => v.i === S.sel);
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1262,6 +1391,7 @@ async function iniciar() {
   S.filtro = S.cfg.filtro || 'todos';
   desenharTudo();
   document.body.classList.add('pronto');
+  atualizarCotas();
   if (S.cfg.pasta) await carregarPasta(S.cfg.pasta);
   if (!algumProvedorPronto()) abrirConfig('provedores', t('Ligue ao menos um provedor de legendas para começar.', 'Turn on at least one subtitle provider to get started.'));
   else if (!algumaCredencial())
