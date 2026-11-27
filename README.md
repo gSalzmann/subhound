@@ -50,7 +50,7 @@ it searches.
 - 🖼️ **Posters and titles**: identifies the movie or series and shows its cover
 - 🌍 **Eight subtitle languages**: English, Portuguese (Brazil and Portugal), Spanish, French, Italian, German and Japanese — or Portuguese and English together
 - 🎨 **Dark and light themes** with eight accent colors
-- 🔑 **Your accounts, your quotas**: shows how many downloads are left and skips a provider when its daily limit runs out
+- 🔑 **Your accounts, your quotas**: each provider's download limit is always in view, and a provider whose daily limit ran out is skipped
 - 💾 **Portable**: one `.exe`, nothing to install; optionally keeps its settings next to the `.exe`
 - 🌐 **English and Portuguese**: follows the Windows display language automatically
 
@@ -103,6 +103,22 @@ Gestdown only has series, and Legendas.net only has Portuguese.
 each video that has none, after asking for confirmation. If a provider's daily quota runs out halfway, the
 remaining videos get their best subtitle from the other providers.
 
+### Download limits
+
+<img src="docs/img/limits.png" alt="The download limits panel open: balance, limit and renewal time of each provider" width="900">
+
+The top bar shows one chip per active provider with what it still lets you download today. Click it to open
+the panel with each provider's limit, renewal time and notes. The balance is updated after every download,
+is remembered between sessions and turns red when it is running out.
+
+| Provider | What you see |
+|---|---|
+| **OpenSubtitles** | Balance, limit and renewal time. Without a user and password the service only reports the balance in the answer to a download: until the first one, the chip shows **?** |
+| **SubDL** | An estimate, marked with **~**, and the renewal time. SubDL only reports the quota when it runs out: then the exact limit and renewal time are shown |
+| **SubSource** | The free key limit: 7,200 requests per day, searches and downloads together. The balance is not tracked |
+| **Legendas.net** | An estimate, marked with **~**: the site does not report the balance, so Subhound counts the downloads it made that day |
+| **Gestdown** | **∞** — it has no daily limit |
+
 ### Settings
 
 | Providers | Appearance |
@@ -121,7 +137,7 @@ remaining videos get their best subtitle from the other providers.
 | Provider | What you need | Good to know |
 |---|---|---|
 | [**OpenSubtitles**](https://www.opensubtitles.com) | An API key ([create one](https://www.opensubtitles.com/en/consumers)); user and password are optional — with them, downloads count against your own account's quota | The largest catalog and the only one that recognizes the exact file. It also identifies the title, which makes the other providers' searches more precise. |
-| [**SubDL**](https://subdl.com) | An API key ([your panel](https://subdl.com/panel/api)) | Community uploads. Subtitles come zipped; Subhound extracts the right file. The free key has a daily download limit. |
+| [**SubDL**](https://subdl.com) | An API key ([your panel](https://subdl.com/panel/api)) | Community uploads. Subtitles come zipped; Subhound extracts the right file. 50 downloads per day on the free key. |
 | [**SubSource**](https://subsource.net) | An API key ([how to get one](https://subsource.net/api-docs)) | Movies and series in many languages. 60 requests per minute on the free key. **Experimental**: written from the API documentation and not yet tested with a live key. |
 | [**Legendas.net**](https://legendas.net) | The e-mail and password of your account | Brazilian site, Portuguese only. 15 downloads per day on the free account. |
 | [**Gestdown**](https://gestdown.info) | Nothing | A mirror of Addic7ed's catalog. Series only, no account required. |
@@ -174,8 +190,8 @@ Good to know:
 ### Portable mode
 
 By default the settings live in `%APPDATA%\Subhound`. If there is a `config.json` in the same folder as
-`Subhound.exe` (an empty file is enough), Subhound uses that one instead and keeps its settings and its
-error log in that folder — handy on a USB drive.
+`Subhound.exe` (an empty file is enough), Subhound uses that one instead and keeps its settings, the
+providers' balances and its error log in that folder — handy on a USB drive.
 
 ## Using it
 
@@ -213,7 +229,8 @@ Open them with the gear icon. Nothing is applied until you click **Save**.
 The interface language is not a setting: it is Portuguese when Windows is in Portuguese and English
 otherwise. The default subtitle language follows it (Portuguese (Brazil) or English).
 
-Everything is kept in `%APPDATA%\Subhound\config.json` (plain text; delete it to start over).
+Everything is kept in `%APPDATA%\Subhound\config.json` (plain text; delete it to start over). The download
+balance noted for each provider sits next to it, in `cotas.json`, with no credentials inside.
 
 > **Keys and passwords are stored unencrypted** in that file, readable by anyone with access to your
 > Windows user. Don't share it.
@@ -243,6 +260,8 @@ Everything is kept in `%APPDATA%\Subhound\config.json` (plain text; delete it to
 | Nothing happens when opening the program | Read `%APPDATA%\Subhound\erro.log` (or `erro.log` next to the `.exe` in portable mode) — startup errors are written there |
 | A provider's tab shows a red **!** | Click it to read the error: wrong key, quota used up or the site is unreachable |
 | A "daily download limit reached" message | It is the provider's daily quota for your account; the message says when it renews |
+| A provider's chip shows **?** in the top bar | The provider has not reported the balance yet. OpenSubtitles without a user and password only sends it in the answer to a download: it shows up after the first one |
+| The SubDL or Legendas.net balance differs from the site's | It is an estimate (**~**): it only counts the downloads Subhound made that day, not the ones made on the site or by another program |
 | The subtitle is out of sync | Prefer results marked *made for this file* or *same name*; otherwise try the next one in the list |
 
 A search that hits a dropped connection is tried up to three times before an error is shown.

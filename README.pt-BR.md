@@ -50,7 +50,7 @@ consultados.
 - 🖼️ **Pôsteres e títulos**: identifica o filme ou a série e mostra a capa
 - 🌍 **Legendas em oito idiomas**: português (Brasil e Portugal), inglês, espanhol, francês, italiano, alemão e japonês — ou português e inglês juntos
 - 🎨 **Temas escuro e claro**, com oito cores de destaque
-- 🔑 **Suas contas, suas cotas**: mostra quantos downloads restam e pula o provedor cuja cota do dia acabou
+- 🔑 **Suas contas, suas cotas**: o limite de download de cada provedor fica sempre à vista, e o provedor cuja cota do dia acabou é pulado
 - 💾 **Portátil**: um `.exe`, nada para instalar; se quiser, guarda as configurações ao lado do `.exe`
 - 🌐 **Português e inglês**: segue o idioma de exibição do Windows automaticamente
 
@@ -104,6 +104,22 @@ exemplo, o Gestdown só tem séries e o Legendas.net só tem português.
 legenda de cada vídeo sem legenda, depois de pedir confirmação. Se a cota diária de um provedor acabar no
 meio, os vídeos seguintes recebem a melhor legenda dos outros provedores.
 
+### Limites de download
+
+<img src="docs/img/limits.pt-BR.png" alt="O painel de limites de download aberto: saldo, limite e hora da renovação de cada provedor" width="900">
+
+A barra superior mostra uma pastilha por provedor ligado, com o que ele ainda deixa baixar hoje. Clique nela
+para abrir o painel com o limite, a hora da renovação e as observações de cada um. O saldo é atualizado a
+cada download, fica guardado entre uma abertura e outra e fica vermelho quando está acabando.
+
+| Provedor | O que aparece |
+|---|---|
+| **OpenSubtitles** | Saldo, limite e hora da renovação. Sem usuário e senha o serviço só informa o saldo na resposta de um download: até o primeiro, a pastilha mostra **?** |
+| **SubDL** | Uma estimativa, marcada com **~**, e a hora da renovação. O SubDL só informa a cota quando ela acaba: aí aparecem o limite e a renovação exatos |
+| **SubSource** | O limite da chave gratuita: 7.200 requisições por dia, somando buscas e downloads. O saldo não é acompanhado |
+| **Legendas.net** | Uma estimativa, marcada com **~**: o site não informa o saldo, então o Subhound conta os downloads que ele mesmo fez no dia |
+| **Gestdown** | **∞** — não tem limite diário |
+
 ### Configurações
 
 | Provedores | Aparência |
@@ -122,7 +138,7 @@ meio, os vídeos seguintes recebem a melhor legenda dos outros provedores.
 | Provedor | O que precisa | Vale saber |
 |---|---|---|
 | [**OpenSubtitles**](https://www.opensubtitles.com) | Chave de API ([gerar](https://www.opensubtitles.com/pt-BR/consumers)); usuário e senha são opcionais — com eles, os downloads contam na cota da sua conta | O maior acervo e o único que reconhece o arquivo exato. Também identifica a obra, o que deixa a busca nos outros provedores mais precisa. |
-| [**SubDL**](https://subdl.com) | Chave de API ([seu painel](https://subdl.com/panel/api)) | Enviado pela comunidade. As legendas vêm em zip; o Subhound extrai o arquivo certo. A chave gratuita tem limite diário de downloads. |
+| [**SubDL**](https://subdl.com) | Chave de API ([seu painel](https://subdl.com/panel/api)) | Enviado pela comunidade. As legendas vêm em zip; o Subhound extrai o arquivo certo. 50 downloads por dia na chave gratuita. |
 | [**SubSource**](https://subsource.net) | Chave de API ([como obter](https://subsource.net/api-docs)) | Filmes e séries em vários idiomas. 60 consultas por minuto na chave gratuita. **Experimental**: escrito a partir da documentação da API e ainda não testado com uma chave real. |
 | [**Legendas.net**](https://legendas.net) | E-mail e senha da sua conta | Site brasileiro, só em português. 15 downloads por dia na conta gratuita. |
 | [**Gestdown**](https://gestdown.info) | Nada | Espelho do acervo do Addic7ed. Só séries, sem conta. |
@@ -176,8 +192,8 @@ Vale saber:
 ### Modo portátil
 
 Por padrão as configurações ficam em `%APPDATA%\Subhound`. Se houver um `config.json` na mesma pasta do
-`Subhound.exe` (um arquivo vazio basta), o Subhound usa esse e guarda as configurações e o registro de erros
-nessa pasta — prático num pendrive.
+`Subhound.exe` (um arquivo vazio basta), o Subhound usa esse e guarda as configurações, o saldo dos
+provedores e o registro de erros nessa pasta — prático num pendrive.
 
 ## Como usar
 
@@ -215,7 +231,8 @@ Abra pela engrenagem. Nada é aplicado antes de clicar em **Salvar**.
 O idioma da interface não é uma opção: fica em português quando o Windows está em português e em inglês nos
 demais. O idioma padrão das legendas acompanha (Português (Brasil) ou inglês).
 
-Tudo fica em `%APPDATA%\Subhound\config.json` (texto simples; apague o arquivo para recomeçar).
+Tudo fica em `%APPDATA%\Subhound\config.json` (texto simples; apague o arquivo para recomeçar). O saldo de
+downloads anotado para cada provedor fica ao lado, em `cotas.json`, sem nenhuma credencial dentro.
 
 > **Chaves e senhas ficam salvas sem criptografia** nesse arquivo, legíveis por quem tiver acesso ao seu
 > usuário do Windows. Não o compartilhe.
@@ -245,6 +262,8 @@ Tudo fica em `%APPDATA%\Subhound\config.json` (texto simples; apague o arquivo p
 | Nada acontece ao abrir o programa | Leia `%APPDATA%\Subhound\erro.log` (ou o `erro.log` ao lado do `.exe`, no modo portátil) — os erros de inicialização são gravados ali |
 | A aba de um provedor mostra um **!** vermelho | Clique nela para ler o erro: chave errada, cota esgotada ou site fora do ar |
 | "Limite diário de downloads … atingido" | É a cota diária do provedor para a sua conta; a mensagem diz quando ela renova |
+| A pastilha de um provedor mostra **?** na barra superior | O provedor ainda não informou o saldo. No OpenSubtitles sem usuário e senha ele só vem na resposta de um download: aparece depois do primeiro |
+| O saldo do SubDL ou do Legendas.net não bate com o do site | Ele é uma estimativa (**~**): só conta os downloads feitos pelo Subhound no dia, não os feitos pelo site ou por outro programa |
 | A legenda está fora de sincronia | Prefira os resultados marcados como *feita para este arquivo* ou *nome igual*; senão, tente a próxima da lista |
 
 Uma busca que encontra a conexão interrompida é repetida até três vezes antes de mostrar erro.

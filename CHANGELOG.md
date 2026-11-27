@@ -4,6 +4,21 @@
 
 All notable changes to Subhound. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-11-26
+
+### Added
+- **Download limits always in view**: the top bar shows one chip per active provider with what it still
+  lets you download today; clicking it opens a panel with the limit, the renewal time and notes.
+- The balance is updated after every download and remembered between sessions in `cotas.json`, next to
+  `config.json`. OpenSubtitles reports its own balance, limit and renewal time.
+- **SubDL** and **Legendas.net** do not report a balance, so Subhound shows an estimate (`~`) from the
+  downloads it made that day; when the SubDL quota runs out, its exact limit and renewal time are shown.
+
+### Changed
+- The "N left" pill, which only showed up after a download and for one provider, gave way to the limits
+  of every provider.
+- On a narrow window the *Subfolders* button shows only its icon, leaving room for the folder.
+
 ## [1.1.0] — 2026-11-26
 
 ### Added
@@ -48,6 +63,22 @@ OpenSubtitles).
 ## 🇧🇷 Português
 
 Todas as mudanças relevantes do Subhound. As versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [1.2.0] — 26/11/2026
+
+### Adicionado
+- **Limites de download sempre à vista**: a barra superior mostra uma pastilha por provedor ligado, com o
+  que ele ainda deixa baixar hoje; um clique abre o painel com o limite, a hora da renovação e observações.
+- O saldo é atualizado a cada download e lembrado entre uma abertura e outra em `cotas.json`, ao lado do
+  `config.json`. O OpenSubtitles informa o próprio saldo, o limite e a hora da renovação.
+- O **SubDL** e o **Legendas.net** não informam o saldo, então o Subhound mostra uma estimativa (`~`) a
+  partir dos downloads que ele mesmo fez no dia; quando a cota do SubDL acaba, aparecem o limite e a hora da
+  renovação exatos.
+
+### Alterado
+- A pastilha "N restantes", que só aparecia depois de um download e para um provedor, deu lugar aos
+  limites de todos os provedores.
+- Na janela estreita o botão *Subpastas* mostra só o ícone, deixando espaço para a pasta.
 
 ## [1.1.0] — 26/11/2026
 
