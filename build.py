@@ -92,6 +92,8 @@ def testar():
 
 
 if __name__ == "__main__":
+    # o relatório do teste traz "—" e "∞", que o console do Windows (cp1252) não sabe escrever
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if "--so-testar" not in sys.argv:
         gerar()
     if "--testar" in sys.argv or "--so-testar" in sys.argv:
