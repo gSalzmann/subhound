@@ -45,6 +45,7 @@ consultados.
 - ⚡ **Resultados conforme chegam**: as legendas de cada provedor aparecem assim que ele responde; ninguém espera o mais lento
 - 🏷️ **Filtro por provedor**: uma aba colorida para cada um, com a contagem — inclusive os que não acharam nada
 - ⬇️ **Um clique para baixar**: a legenda é salva ao lado do vídeo, já com o nome certo
+- 🎞️ **Legendas embutidas**: mostra as legendas que já vêm dentro do vídeo, em qualquer idioma, e extrai a que você escolher para um arquivo à parte
 - 🧺 **Em lote**: *Buscar para todos* e *Baixar melhores* para todos os vídeos sem legenda
 - 📦 **Abre os pacotes para você**: temporadas em `.zip` ou `.rar` são extraídas e o episódio certo é escolhido
 - 🖼️ **Pôsteres e títulos**: identifica o filme ou a série e mostra a capa
@@ -104,6 +105,30 @@ exemplo, o Gestdown só tem séries e o Legendas.net só tem português.
 legenda de cada vídeo sem legenda, depois de pedir confirmação. Se a cota diária de um provedor acabar no
 meio, os vídeos seguintes recebem a melhor legenda dos outros provedores.
 
+### Legendas que já estão no vídeo
+
+<img src="docs/img/embedded.pt-BR.png" alt="A aba Arquivo original: as cinco legendas embutidas num episódio, com o botão Extrair em cada uma" width="900">
+
+Muitos vídeos já trazem legendas dentro do próprio arquivo. A aba **Arquivo original** lista todas elas, de
+qualquer idioma, com o formato, o nome da faixa e as marcações (padrão, forçada, para surdos). **Extrair**
+salva a legenda escolhida como `.srt` ao lado do vídeo, seja qual for o formato dela dentro do arquivo, sem
+usar a internet nem a cota de nenhum provedor.
+
+| Legenda embutida | O que o Subhound faz |
+|---|---|
+| **SRT** e texto de MP4 (*tx3g*) | Extrai como `.srt` |
+| **ASS / SSA** e **WebVTT** | Converte para `.srt`, que TVs e players simples leem; **manter .ass** (ou `.vtt`) salva no formato original, com os estilos |
+| **PGS** (Blu-ray), **VobSub** (DVD) e outras em imagem | Aparecem na lista, mas não são texto: não dá para salvá-las como arquivo de legenda |
+
+- A legenda embutida **no idioma da busca** vai para o topo da lista: ela foi feita para aquele arquivo, então a
+  sincronia é garantida. As de outros idiomas ficam no fim da lista *Todos* e todas aparecem na aba
+  *Arquivo original*.
+- O **nome do arquivo** segue as opções de *Download*, como nas legendas baixadas: `Filme.srt` ou
+  `Filme.en.srt`, mantendo ou substituindo a legenda que já existir.
+- São lidos arquivos **MKV, WebM, MP4, M4V e MOV**. Na maioria dos MKV a extração leva um instante; quando o
+  arquivo não tem índice das legendas, o vídeo inteiro é lido e o botão mostra a porcentagem.
+- **Baixar melhores** não extrai legendas embutidas: essa é sempre uma escolha sua, vídeo a vídeo.
+
 ### Limites de download
 
 <img src="docs/img/limits.pt-BR.png" alt="O painel de limites de download aberto: saldo, limite e hora da renovação de cada provedor" width="900">
@@ -142,10 +167,11 @@ cada download, fica guardado entre uma abertura e outra e fica vermelho quando e
 | [**SubSource**](https://subsource.net) | Chave de API ([como obter](https://subsource.net/api-docs)) | Filmes e séries em vários idiomas. 60 consultas por minuto na chave gratuita. **Experimental**: escrito a partir da documentação da API e ainda não testado com uma chave real. |
 | [**Legendas.net**](https://legendas.net) | E-mail e senha da sua conta | Site brasileiro, só em português. 15 downloads por dia na conta gratuita. |
 | [**Gestdown**](https://gestdown.info) | Nada | Espelho do acervo do Addic7ed. Só séries, sem conta. |
+| **Arquivo original** | Nada | Não é um site: são as legendas embutidas no próprio vídeo (MKV e MP4). Funciona sem internet e não tem limite. |
 
 Cada provedor pode ser desligado e tem um botão **Testar conexão**, que confere a chave ou o login na hora.
-Sem nenhuma chave, o Subhound ainda busca no OpenSubtitles pelo nome e no Gestdown; para baixar do
-OpenSubtitles a chave é obrigatória.
+Sem nenhuma chave, o Subhound ainda busca no OpenSubtitles pelo nome e no Gestdown, e extrai as legendas
+embutidas; para baixar do OpenSubtitles a chave é obrigatória.
 
 ### Como a busca acontece
 
@@ -250,6 +276,8 @@ downloads anotado para cada provedor fica ao lado, em `cotas.json`, sem nenhuma 
 - **Vídeos**: `.mkv` `.mp4` `.avi` `.mov` `.wmv` `.m4v` `.mpg` `.mpeg` `.ts` `.webm` `.flv` `.divx` `.ogm`
 - **Um vídeo conta como "com legenda"** quando a pasta tem um `.srt` `.sub` `.ass` `.ssa` ou `.vtt` com o
   mesmo nome (com ou sem o idioma no final)
+- **Legendas embutidas** são lidas em `.mkv` `.webm` `.mp4` `.m4v` e `.mov`; um vídeo que só tem legenda
+  embutida continua contando como "sem legenda", porque não há arquivo de legenda ao lado dele
 - **Pacotes dos provedores**: `.zip` é aberto pelo próprio Python; `.rar` usa o `tar.exe` que vem com o
   Windows 10 e 11
 
@@ -264,6 +292,9 @@ downloads anotado para cada provedor fica ao lado, em `cotas.json`, sem nenhuma 
 | "Limite diário de downloads … atingido" | É a cota diária do provedor para a sua conta; a mensagem diz quando ela renova |
 | A pastilha de um provedor mostra **?** na barra superior | O provedor ainda não informou o saldo. No OpenSubtitles sem usuário e senha ele só vem na resposta de um download: aparece depois do primeiro |
 | O saldo do SubDL ou do Legendas.net não bate com o do site | Ele é uma estimativa (**~**): só conta os downloads feitos pelo Subhound no dia, não os feitos pelo site ou por outro programa |
+| A aba *Arquivo original* mostra **0** | O vídeo não traz legendas dentro do arquivo, ou o formato dele não é MKV, WebM, MP4 nem MOV |
+| Uma legenda embutida aparece como **Não extraível** | Ela é feita de imagens (PGS, VobSub), não de texto. Transformá-la em `.srt` exigiria reconhecimento de caracteres, que o Subhound não faz |
+| A extração de uma legenda embutida demora | O vídeo não tem índice das legendas, então o arquivo inteiro é lido; o botão mostra a porcentagem. Em disco externo ou de rede leva mais tempo |
 | A legenda está fora de sincronia | Prefira os resultados marcados como *feita para este arquivo* ou *nome igual*; senão, tente a próxima da lista |
 
 Uma busca que encontra a conexão interrompida é repetida até três vezes antes de mostrar erro.
@@ -299,6 +330,7 @@ de cada versão é gerado ali, a partir do código da tag, e publicado com o SHA
 ```
 subhound.pyw      abre a janela e liga a interface ao núcleo
 nucleo.py         o núcleo: provedores, leitura das pastas, correspondência e configuração (só biblioteca padrão)
+embutidas.py      lê e extrai as legendas embutidas em MKV e MP4 (só biblioteca padrão, sem ffmpeg)
 ui/index.html     a interface inteira (HTML, CSS e JavaScript num arquivo)
 ui/icone.ico      ícone do programa (origem: docs/img/icon.svg)
 build.py          gera o Subhound.exe com o PyInstaller · o build.bat chama ele
@@ -314,7 +346,7 @@ Todo texto mostrado na tela é escrito nas duas línguas, lado a lado:
 O Subhound não tem telemetria nem servidor próprio. Ele só conversa com os provedores que você deixar
 ligados, enviando o que uma busca de legenda precisa: o título tirado do nome do arquivo, temporada e
 episódio, o idioma e — no OpenSubtitles — a impressão digital do arquivo. Suas credenciais vão apenas para o
-provedor a que pertencem.
+provedor a que pertencem. As legendas embutidas são lidas direto do arquivo de vídeo, sem enviar nada a ninguém.
 
 ## Aviso
 

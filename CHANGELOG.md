@@ -4,6 +4,23 @@
 
 All notable changes to Subhound. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] — 2026-12-04
+
+### Added
+- **Embedded subtitles**: a new *Original file* tab lists the subtitles already inside the video, in any
+  language, and **Extract** saves the chosen one to a file next to the video — no internet, no quota.
+- Reads **MKV, WebM, MP4, M4V and MOV**. SRT, ASS/SSA, WebVTT and MP4 text (*tx3g*) are always saved as
+  `.srt`; ASS and WebVTT can also be kept in their original format. Image-based subtitles (PGS, VobSub) are
+  listed as not extractable.
+- The embedded subtitle in the search language goes to the top of the list (*already in the video ·
+  guaranteed sync*); the video list shows how many embedded subtitles each video has.
+- The extracted file is named by the *Download* options, like a downloaded subtitle.
+- No ffmpeg needed: the reader is plain Python (`embutidas.py`). MKV files with a subtitle index are
+  extracted in a moment; the others are read in full, with the percentage on the button.
+
+### Changed
+- *Download best* ignores embedded subtitles: extracting one is always a manual choice.
+
 ## [1.2.0] — 2026-11-26
 
 ### Added
@@ -63,6 +80,23 @@ OpenSubtitles).
 ## 🇧🇷 Português
 
 Todas as mudanças relevantes do Subhound. As versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [1.3.0] — 04/12/2026
+
+### Adicionado
+- **Legendas embutidas**: a nova aba *Arquivo original* lista as legendas que já estão dentro do vídeo, de
+  qualquer idioma, e **Extrair** salva a escolhida num arquivo ao lado do vídeo — sem internet e sem cota.
+- Lê **MKV, WebM, MP4, M4V e MOV**. SRT, ASS/SSA, WebVTT e texto de MP4 (*tx3g*) são sempre salvas em
+  `.srt`; ASS e WebVTT também podem ser mantidas no formato original. Legendas em imagem (PGS, VobSub)
+  aparecem como não extraíveis.
+- A legenda embutida no idioma da busca vai para o topo da lista (*já está no vídeo · sincronia
+  garantida*); a lista de vídeos mostra quantas legendas embutidas cada um tem.
+- O arquivo extraído recebe o nome definido nas opções de *Download*, como uma legenda baixada.
+- Não precisa de ffmpeg: o leitor é Python puro (`embutidas.py`). MKV com índice das legendas é extraído
+  num instante; os demais são lidos por inteiro, com a porcentagem no botão.
+
+### Alterado
+- *Baixar melhores* ignora as legendas embutidas: extrair uma é sempre uma escolha manual.
 
 ## [1.2.0] — 26/11/2026
 

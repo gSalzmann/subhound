@@ -45,6 +45,7 @@ it searches.
 - ⚡ **Results as they arrive**: each provider's subtitles show up as soon as it answers; nothing waits for the slowest one
 - 🏷️ **Filter by provider**: one colored tab per provider, with its count — including the ones that found nothing
 - ⬇️ **One click to download**: the subtitle is saved next to the video with the right name
+- 🎞️ **Embedded subtitles**: shows the subtitles already inside the video, in any language, and extracts the one you pick to a separate file
 - 🧺 **Batch mode**: *Search for all* and *Download best* for every video without a subtitle
 - 📦 **Opens archives for you**: season packs in `.zip` or `.rar` are unpacked and the right episode is picked
 - 🖼️ **Posters and titles**: identifies the movie or series and shows its cover
@@ -103,6 +104,30 @@ Gestdown only has series, and Legendas.net only has Portuguese.
 each video that has none, after asking for confirmation. If a provider's daily quota runs out halfway, the
 remaining videos get their best subtitle from the other providers.
 
+### Subtitles already in the video
+
+<img src="docs/img/embedded.png" alt="The Original file tab: the five subtitles embedded in an episode, each with an Extract button" width="900">
+
+Many videos already carry subtitles inside the file itself. The **Original file** tab lists all of them, in
+any language, with the format, the track name and its flags (default, forced, hearing impaired). **Extract**
+saves the chosen subtitle as `.srt` next to the video, whatever its format inside the file, without using
+the internet or any provider's quota.
+
+| Embedded subtitle | What Subhound does |
+|---|---|
+| **SRT** and MP4 text (*tx3g*) | Extracts it as `.srt` |
+| **ASS / SSA** and **WebVTT** | Converts it to `.srt`, which TVs and simple players can read; **keep .ass** (or `.vtt`) saves the original format, with its styles |
+| **PGS** (Blu-ray), **VobSub** (DVD) and other image-based ones | They are listed, but they are not text: they cannot be saved as a subtitle file |
+
+- The embedded subtitle **in the search language** goes to the top of the list: it was made for that file, so
+  the sync is guaranteed. The ones in other languages stay at the end of the *All* list, and every one of
+  them shows up in the *Original file* tab.
+- The **file name** follows the *Download* options, just like downloaded subtitles: `Movie.srt` or
+  `Movie.pt-BR.srt`, keeping or replacing the subtitle that is already there.
+- **MKV, WebM, MP4, M4V and MOV** files are read. For most MKV files the extraction takes a moment; when the
+  file has no index of its subtitles, the whole video is read and the button shows the percentage.
+- **Download best** does not extract embedded subtitles: that is always your choice, video by video.
+
 ### Download limits
 
 <img src="docs/img/limits.png" alt="The download limits panel open: balance, limit and renewal time of each provider" width="900">
@@ -141,10 +166,11 @@ is remembered between sessions and turns red when it is running out.
 | [**SubSource**](https://subsource.net) | An API key ([how to get one](https://subsource.net/api-docs)) | Movies and series in many languages. 60 requests per minute on the free key. **Experimental**: written from the API documentation and not yet tested with a live key. |
 | [**Legendas.net**](https://legendas.net) | The e-mail and password of your account | Brazilian site, Portuguese only. 15 downloads per day on the free account. |
 | [**Gestdown**](https://gestdown.info) | Nothing | A mirror of Addic7ed's catalog. Series only, no account required. |
+| **Original file** | Nothing | Not a website: the subtitles embedded in the video itself (MKV and MP4). Works offline and has no limit. |
 
 Each provider can be switched off, and has a **Test connection** button that checks the key or the login on
-the spot. With no key at all, Subhound still searches OpenSubtitles by name and Gestdown; downloading from
-OpenSubtitles requires the key.
+the spot. With no key at all, Subhound still searches OpenSubtitles by name and Gestdown, and extracts
+embedded subtitles; downloading from OpenSubtitles requires the key.
 
 ### How a search runs
 
@@ -248,6 +274,8 @@ balance noted for each provider sits next to it, in `cotas.json`, with no creden
 - **Videos**: `.mkv` `.mp4` `.avi` `.mov` `.wmv` `.m4v` `.mpg` `.mpeg` `.ts` `.webm` `.flv` `.divx` `.ogm`
 - **A video counts as "with subtitle"** when the folder has a `.srt` `.sub` `.ass` `.ssa` or `.vtt` with
   the same name (with or without the language suffix)
+- **Embedded subtitles** are read from `.mkv` `.webm` `.mp4` `.m4v` and `.mov`; a video that only has an
+  embedded subtitle still counts as "without subtitle", because there is no subtitle file next to it
 - **Archives from providers**: `.zip` is handled by Python itself; `.rar` uses the `tar.exe` that comes
   with Windows 10 and 11
 
@@ -262,6 +290,9 @@ balance noted for each provider sits next to it, in `cotas.json`, with no creden
 | A "daily download limit reached" message | It is the provider's daily quota for your account; the message says when it renews |
 | A provider's chip shows **?** in the top bar | The provider has not reported the balance yet. OpenSubtitles without a user and password only sends it in the answer to a download: it shows up after the first one |
 | The SubDL or Legendas.net balance differs from the site's | It is an estimate (**~**): it only counts the downloads Subhound made that day, not the ones made on the site or by another program |
+| The *Original file* tab shows **0** | The video has no subtitles inside the file, or its format is not MKV, WebM, MP4 or MOV |
+| An embedded subtitle shows up as **Not extractable** | It is made of images (PGS, VobSub), not text. Turning it into `.srt` would take character recognition, which Subhound does not do |
+| Extracting an embedded subtitle takes long | The video has no index of its subtitles, so the whole file is read; the button shows the percentage. It takes longer on an external or network drive |
 | The subtitle is out of sync | Prefer results marked *made for this file* or *same name*; otherwise try the next one in the list |
 
 A search that hits a dropped connection is tried up to three times before an error is shown.
@@ -296,6 +327,7 @@ built there from the tagged source and published with its SHA-256.
 ```
 subhound.pyw      opens the window and connects the interface to the core
 nucleo.py         the core: providers, folder scanning, matching and settings (standard library only)
+embutidas.py      reads and extracts the subtitles embedded in MKV and MP4 (standard library only, no ffmpeg)
 ui/index.html     the whole interface (HTML, CSS and JavaScript in one file)
 ui/icone.ico      program icon (source: docs/img/icon.svg)
 build.py          builds Subhound.exe with PyInstaller · build.bat calls it
@@ -311,6 +343,7 @@ by side: `t("texto em português", "English text")`.
 Subhound has no telemetry and no server of its own. It only talks to the providers you leave switched on,
 sending what a subtitle search needs: the title taken from the file name, season and episode, the language
 and — for OpenSubtitles — the file's fingerprint. Your credentials go only to the provider they belong to.
+Embedded subtitles are read straight from the video file, and nothing is sent to anyone.
 
 ## Disclaimer
 
