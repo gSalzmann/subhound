@@ -79,10 +79,11 @@ def testar():
             subprocess.run([str(copia), "--lang", lingua, "--autoteste", str(saida)], timeout=180)
             duracao = time.time() - inicio
             r = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {"ok": False, "erro": "sem resposta"}
-            # sem nenhuma conta ficam ligados o OpenSubtitles (só busca: "—") e o Gestdown (sem limite: "∞")
+            # sem nenhuma conta ficam ligados o OpenSubtitles (só busca: "—") e o Gestdown (sem limite: "∞");
+            # o Arquivo original (legendas embutidas) também, mas ele não tem limite a mostrar
             certo = (r.get("ok") and r.get("lingua") == lingua and r.get("botao") == botao and r.get("portatil")
                      and r.get("versao") == nucleo.APP_VERSION and "Edg/" in r.get("motor", "")
-                     and r.get("limites") == ["—", "∞"])
+                     and r.get("limites") == ["—", "∞"] and "original" in (r.get("provedores") or []))
             print(f"teste {lingua}: {'ok' if certo else 'FALHOU'} em {duracao:.1f} s | internet: {r.get('rede')} | {r}")
             log = Path(tmp) / "erro.log"
             if log.exists() and log.read_text(encoding="utf-8", errors="replace").strip():
