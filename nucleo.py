@@ -1,6 +1,7 @@
 """
 Núcleo do Subhound: configuração, leitura de pastas e os provedores de
-legendas (OpenSubtitles, SubDL, SubSource, Legendas.net e Gestdown).
+legendas (OpenSubtitles, SubDL, SubSource, Legendas.net e Gestdown), mais o
+"Arquivo original", que lista as legendas embutidas no próprio vídeo.
 
 Só usa a biblioteca padrão do Python. A interface fica em subhound.pyw + ui/.
 """
@@ -25,8 +26,10 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+import embutidas
+
 APP_NAME = "Subhound"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 USER_AGENT = f"{APP_NAME} v{APP_VERSION}"
 
 
@@ -78,6 +81,7 @@ PADROES = {
     "tema": "escuro", "destaque": "ambar", "posters": True,
     "ocultar_automaticas": False, "ocultar_surdos": False,
     "idioma_no_nome": False, "substituir": False,
+    "embutidas_ativo": True,
     "os_ativo": True, "api_key": "", "usuario": "", "senha": "",
     "subdl_ativo": True, "subdl_api_key": "",
     "legendasnet_ativo": True, "legendasnet_email": "", "legendasnet_senha": "",
@@ -96,7 +100,7 @@ def definir_lingua(lingua):
 
 definir_lingua(LINGUA)
 
-CHAVES_CONTA = ("os_ativo", "api_key", "usuario", "senha", "subdl_ativo", "subdl_api_key",
+CHAVES_CONTA = ("embutidas_ativo", "os_ativo", "api_key", "usuario", "senha", "subdl_ativo", "subdl_api_key",
                 "legendasnet_ativo", "legendasnet_email", "legendasnet_senha",
                 "subsource_ativo", "subsource_api_key", "gestdown_ativo")
 
@@ -370,7 +374,8 @@ def nova_opcao(provedor, ref, release, idioma, nomes, video, **extras):
 
 
 def ordenar(opcoes):
-    opcoes.sort(key=lambda o: (o["nivel"], o["automatica"], -o["similaridade"], -(o["downloads"] or 0)))
+    # entre as feitas para o arquivo, a que já está dentro do vídeo vem antes
+    opcoes.sort(key=lambda o: (o["nivel"], not o.get("embutida"), o["automatica"], -o["similaridade"], -(o["downloads"] or 0)))
     return opcoes
 
 
@@ -1317,6 +1322,86 @@ class Gestdown:
 
 
 # ----------------------------------------------------------------------------
+# Arquivo original (as legendas embutidas no próprio vídeo; não usa internet)
+# ----------------------------------------------------------------------------
+
+def combina_idioma(rotulo, idiomas):
+    """O idioma de uma faixa ("pt-BR", "en", "pt"…) é um dos idiomas da busca ("pt-br,en")?
+    Um rótulo sem região combina com qualquer região do mesmo idioma, e vice-versa."""
+    rotulo = (rotulo or "").strip().lower()
+    for alvo in (idiomas or "").lower().split(","):
+        alvo = alvo.strip()
+        if alvo and (rotulo == alvo or (rotulo.split("-")[0] == alvo.split("-")[0]
+                                        and ("-" not in rotulo or "-" not in alvo))):
+            return True
+    return False
+
+
+class ArquivoOriginal:
+    id = "original"
+
+    @property
+    def nome(self):
+        return t("Arquivo original", "Original file")
+
+    def testar(self):
+        return t("Lê as legendas que já estão dentro do vídeo. Não precisa de conta nem de internet.",
+                              "Reads the subtitles already inside the video. No account or internet needed.")
+
+    def cota(self, consultar=True):
+        return None                               # nada a mostrar entre os limites de download
+
+    @staticmethod
+    def _explicar(erro):
+        return {
+            "faixa": t("Esta legenda não está mais no vídeo. Busque de novo.",
+                              "This subtitle is no longer in the video. Search again."),
+            "imagem": t("Esta legenda embutida é uma imagem, não um texto: não dá para salvá-la como arquivo de legenda.",
+                              "This embedded subtitle is an image, not text: it cannot be saved as a subtitle file."),
+            "sem_suporte": t("O Subhound ainda não sabe extrair este formato de legenda embutida.",
+                              "Subhound cannot extract this embedded subtitle format yet."),
+            "cifrada": t("Esta legenda embutida está protegida e não pode ser extraída.",
+                              "This embedded subtitle is protected and cannot be extracted."),
+            "vazia": t("Esta legenda embutida não tem nenhuma fala.", "This embedded subtitle has no lines."),
+        }.get(erro.codigo, t("Não consegui ler as legendas embutidas neste vídeo (arquivo incompleto ou danificado).",
+                              "Could not read the subtitles embedded in this video (incomplete or damaged file)."))
+
+    def buscar(self, video, info, idiomas, obra=None):
+        """Todas as faixas de legenda do vídeo, de qualquer idioma. As que estão no idioma da busca
+        (e são texto, não forçadas) vêm como nível 0, feitas para este arquivo; as demais, nível 3."""
+        try:
+            faixas = embutidas.listar_faixas(video)
+        except embutidas.ErroEmbutida as e:
+            raise ErroAPI(self._explicar(e))
+        opcoes = []
+        # "padrão" só diz alguma coisa quando distingue uma faixa das outras
+        com_padrao = len(faixas) > 1 and not all(f["padrao"] for f in faixas)
+        for f in faixas:
+            combina = combina_idioma(f["idioma"], idiomas)
+            opcoes.append(nova_opcao(
+                self.id, str(f["numero"]), f["nome"] or t(f"Faixa {f['numero']}", f"Track {f['numero']}"),
+                f["idioma"], [], video,
+                nivel=0 if combina and f["texto"] and not f["forcada"] else 3, similaridade=100,
+                embutida=True, outro_idioma=not combina, formato=f["formato"], extraivel=f["texto"],
+                motivo=f["motivo"], ext_original=f["ext"] if f["srt"] else "", faixa_nome=f["nome"],
+                padrao=f["padrao"] and com_padrao, forcada=f["forcada"], surdos=f["surdos"], falas=f["falas"],
+            ))
+        return opcoes
+
+    def obter(self, ref, video, info, progresso=None):
+        """ref é o número da faixa. A legenda sai sempre em .srt, seja qual for o formato dentro do
+        vídeo; "número:original" mantém o formato dela (.ass, .ssa ou .vtt)."""
+        numero, _, como = str(ref).partition(":")
+        try:
+            conteudo, ext = embutidas.extrair_faixa(video, int(numero), None if como == "original" else "srt", progresso)
+        except ValueError:
+            raise ErroAPI(self._explicar(embutidas.ErroEmbutida("faixa")))
+        except embutidas.ErroEmbutida as e:
+            raise ErroAPI(self._explicar(e))
+        return conteudo, ext, {}
+
+
+# ----------------------------------------------------------------------------
 # Busca em todos os provedores
 # ----------------------------------------------------------------------------
 
@@ -1324,6 +1409,8 @@ def criar_provedores(cfg):
     """Monta os provedores ativos e configurados, na ordem de prioridade."""
     c = {**PADROES, **cfg}
     provedores = {}
+    if c["embutidas_ativo"]:
+        provedores["original"] = ArquivoOriginal()
     if c["os_ativo"]:      # busca funciona sem chave; só o download exige
         provedores["opensubtitles"] = OpenSubtitles(c["api_key"], c["usuario"], c["senha"])
     if c["subdl_ativo"] and c["subdl_api_key"]:
@@ -1385,7 +1472,7 @@ def buscar_em_todos(provedores, video, idiomas):
         t.join()
 
     ordem = list(provedores)
-    opcoes.sort(key=lambda o: (o["nivel"], o["automatica"], -o["similaridade"],
+    opcoes.sort(key=lambda o: (o["nivel"], not o.get("embutida"), o["automatica"], -o["similaridade"],
                                -(o["downloads"] or 0), ordem.index(o["provedor"])))
     return {"opcoes": opcoes, "falhas": falhas,
             "obra": {"poster": obra.get("poster"), "titulo": obra.get("titulo")}}

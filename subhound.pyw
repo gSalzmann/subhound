@@ -1,6 +1,7 @@
 """
 Subhound – fareja e baixa legendas para os vídeos de uma pasta, consultando
-vários provedores (OpenSubtitles, SubDL, SubSource, Legendas.net e Gestdown).
+vários provedores (OpenSubtitles, SubDL, SubSource, Legendas.net e Gestdown),
+além de extrair as legendas que já vêm embutidas no próprio vídeo.
 
 A janela é uma página (ui/index.html) exibida pelo pywebview, que usa o
 WebView2 do Windows. Este arquivo liga a página ao núcleo em Python.
@@ -18,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import webbrowser
 from ctypes import wintypes
 from pathlib import Path
@@ -171,6 +173,8 @@ class Api:
                 p = nucleo.SubSource(d.get("subsource_api_key"))
             elif provedor == "gestdown":
                 p = nucleo.Gestdown()
+            elif provedor == "original":
+                p = nucleo.ArquivoOriginal()
             else:
                 return {"ok": False, "erro": t("Provedor desconhecido.", "Unknown provider.")}
             return {"ok": True, "mensagem": p.testar()}
@@ -254,8 +258,12 @@ class Api:
         try:
             video = self._video(i)
             info = nucleo.interpretar_nome(video.stem)
-            conteudo, ext, extra = p.obter(ref, video, info)
             c = self._config()
+            if provedor == "original":
+                conteudo, ext, extra = p.obter(ref, video, info, self._progresso(i, ref))
+            else:
+                conteudo, ext, extra = p.obter(ref, video, info)
+            # o nome segue as opções de Download, venha a legenda de um provedor ou de dentro do vídeo
             destino = nucleo.destino_legenda(video, idioma, ext, c["idioma_no_nome"], c["substituir"])
             nucleo.gravar_legenda(destino, conteudo)
         except nucleo.ErroAPI as e:
@@ -265,6 +273,21 @@ class Api:
         self._videos[int(i)]["tem_legenda"] = True
         return {"ok": True, "arquivo": destino.name, "provedor": provedor,
                 "cota": self._cota(p, False), "aviso": extra.get("aviso")}
+
+    def _progresso(self, i, ref):
+        """Avisa a página do andamento de uma extração demorada (o vídeo inteiro precisa ser lido)."""
+        opcao = json.dumps("original:" + str(ref).partition(":")[0])
+        ultimo = [time.time()]
+
+        def avisar(fracao):
+            if time.time() - ultimo[0] < 0.4 or not self._janela:
+                return
+            ultimo[0] = time.time()
+            try:
+                self._janela.evaluate_js(f"progressoExtracao({int(i)}, {opcao}, {int(fracao * 100)})")
+            except Exception:  # noqa: BLE001 - o andamento é só informativo
+                pass
+        return avisar
 
     # ---------- limites de download ----------
 
@@ -347,14 +370,14 @@ def autoteste(janela, arquivo):
                 break
             time.sleep(0.25)
         for _ in range(60):     # os limites de download chegam logo depois, um provedor por vez
-            if janela.evaluate_js("!!S.provIds && S.provIds.every(id => S.cotas[id] && !S.cotas[id].carregando)"):
+            if janela.evaluate_js("!!S.provIds && comLimite().every(id => S.cotas[id] && !S.cotas[id].carregando)"):
                 break
             time.sleep(0.25)
         dados = janela.evaluate_js(
             "({ok: document.body.classList.contains('pronto'), titulo: document.title, lingua: LINGUA,"
             " lang: document.documentElement.lang, versao: S.cfg.versao, config: S.cfg.arquivo_config,"
             " botao: (document.querySelector('#heroi button, #rodape button') || {}).innerText || '',"
-            " logo: !!document.querySelector('.logo .marca-svg'), motor: navigator.userAgent,"
+            " logo: !!document.querySelector('.logo .marca-svg'), motor: navigator.userAgent, provedores: S.provIds,"
             " limites: [...document.querySelectorAll('#cotas .cota')].map(e => e.innerText.trim())})")
     except Exception as e:  # noqa: BLE001
         dados = {"ok": False, "erro": str(e)}
