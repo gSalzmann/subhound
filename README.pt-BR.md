@@ -46,6 +46,8 @@ consultados.
 - 🏷️ **Filtro por provedor**: uma aba colorida para cada um, com a contagem — inclusive os que não acharam nada
 - ⬇️ **Um clique para baixar**: a legenda é salva ao lado do vídeo, já com o nome certo
 - 🎞️ **Legendas embutidas**: mostra as legendas que já vêm dentro do vídeo, em qualquer idioma, e extrai a que você escolher para um arquivo à parte
+- ⏱️ **Ajuste de sincronia**: adianta ou atrasa a legenda e converte entre 23,976, 24 e 25 fps, com prévia e desfazer
+- 🔤 **Acentos certos**: as legendas são salvas em UTF-8, e as antigas, em Windows-1252, são convertidas
 - 🧺 **Em lote**: *Buscar para todos* e *Baixar melhores* para todos os vídeos sem legenda
 - 📦 **Abre os pacotes para você**: temporadas em `.zip` ou `.rar` são extraídas e o episódio certo é escolhido
 - 🖼️ **Pôsteres e títulos**: identifica o filme ou a série e mostra a capa
@@ -54,6 +56,7 @@ consultados.
 - 🔑 **Suas contas, suas cotas**: o limite de download de cada provedor fica sempre à vista, e o provedor cuja cota do dia acabou é pulado
 - 💾 **Portátil**: um `.exe`, nada para instalar; se quiser, guarda as configurações ao lado do `.exe`
 - 🌐 **Português e inglês**: segue o idioma de exibição do Windows automaticamente
+- 🔔 **Aviso de versão nova**: ao abrir, confere no GitHub se saiu uma versão nova (dá para desligar)
 
 ## Capturas de tela
 
@@ -128,6 +131,28 @@ usar a internet nem a cota de nenhum provedor.
 - São lidos arquivos **MKV, WebM, MP4, M4V e MOV**. Na maioria dos MKV a extração leva um instante; quando o
   arquivo não tem índice das legendas, o vídeo inteiro é lido e o botão mostra a porcentagem.
 - **Baixar melhores** não extrai legendas embutidas: essa é sempre uma escolha sua, vídeo a vídeo.
+
+### Ajustar a sincronia
+
+Quando a legenda está certa mas aparece adiantada ou atrasada, clique em **Ajustar sincronia**, ao lado do
+nome do vídeo (o botão aparece quando já há uma legenda ao lado dele):
+
+- **Adiantar ou atrasar**: em segundos, com os botões **−** e **+** de meio em meio segundo. Positivo faz a
+  legenda aparecer depois; negativo, antes.
+- **Taxa de quadros**: para a legenda que começa certa e vai saindo de sincronia ao longo do filme — ela foi
+  feita para outra versão do vídeo. Converte entre **23,976**, **24** e **25 fps**.
+- Antes de aplicar, a janela mostra quando a primeira fala vai começar. Depois de aplicar, confira no player
+  e ajuste de novo se precisar; **Desfazer ajustes** devolve o arquivo exatamente como ele era, enquanto o
+  Subhound estiver aberto.
+- Funciona em `.srt`, `.vtt`, `.ass` e `.ssa`. O arquivo é alterado no lugar, mantendo o nome.
+
+### Acentos e codificação
+
+Muitas legendas em português ainda circulam em **Windows-1252**, a codificação antiga do Windows, e muitas TVs
+e players leem tudo como UTF-8 — aí aparece `Ã§` no lugar de `ç`. Com **Salvar em UTF-8** (ligado por
+padrão, em *Configurações → Download*), toda legenda baixada ou extraída é gravada em **UTF-8 com BOM**, que
+TVs e players reconhecem. As de japonês em Shift-JIS também são convertidas. O aviso do download diz quando
+houve conversão.
 
 ### Limites de download
 
@@ -250,9 +275,12 @@ Abra pela engrenagem. Nada é aplicado antes de clicar em **Salvar**.
 | | Ocultar legendas para surdos (SDH) | desligado | Esconde as que descrevem sons, como `[música]` |
 | Download | Nome do arquivo | `Filme.srt` | `Filme.srt` ou `Filme.pt-BR.srt` — com o idioma no nome, Plex, Jellyfin e Kodi identificam a língua |
 | | Se o vídeo já tiver legenda | manter as duas | Salva a nova com outro nome, ou substitui a antiga |
+| | Salvar em UTF-8 | ligado | Grava as legendas em UTF-8 com BOM, convertendo as antigas (Windows-1252, Shift-JIS) |
 | Aparência | Tema | escuro | Escuro ou claro |
 | | Cor de destaque | âmbar | Âmbar, coral, vermelho, rosa, roxo, azul, turquesa ou verde |
 | | Mostrar pôsteres | ligado | Exibe a capa do filme ou da série depois da busca |
+| Sobre | Avisar quando houver versão nova | ligado | Ao abrir, consulta no GitHub a última versão e mostra um botão no topo quando há uma mais nova |
+| | Procurar agora | — | Faz a mesma consulta na hora |
 
 O idioma da interface não é uma opção: fica em português quando o Windows está em português e em inglês nos
 demais. O idioma padrão das legendas acompanha (Português (Brasil) ou inglês).
@@ -295,7 +323,9 @@ downloads anotado para cada provedor fica ao lado, em `cotas.json`, sem nenhuma 
 | A aba *Arquivo original* mostra **0** | O vídeo não traz legendas dentro do arquivo, ou o formato dele não é MKV, WebM, MP4 nem MOV |
 | Uma legenda embutida aparece como **Não extraível** | Ela é feita de imagens (PGS, VobSub), não de texto. Transformá-la em `.srt` exigiria reconhecimento de caracteres, que o Subhound não faz |
 | A extração de uma legenda embutida demora | O vídeo não tem índice das legendas, então o arquivo inteiro é lido; o botão mostra a porcentagem. Em disco externo ou de rede leva mais tempo |
-| A legenda está fora de sincronia | Prefira os resultados marcados como *feita para este arquivo* ou *nome igual*; senão, tente a próxima da lista |
+| A legenda está fora de sincronia | Use **Ajustar sincronia**: um atraso fixo se corrige em segundos; se ela vai se perdendo ao longo do filme, converta a taxa de quadros (23,976 ↔ 25). Ou prefira os resultados *feita para este arquivo* e *nome igual* |
+| Os acentos aparecem trocados (`Ã§`, `Ã£`) | Deixe ligado *Configurações → Download → Salvar em UTF-8* e baixe a legenda de novo |
+| *Procurar agora* diz que não conseguiu consultar o GitHub | Sem internet, ou a rede bloqueia o GitHub. O aviso de versão é só informativo: o resto do programa não depende dele |
 
 Uma busca que encontra a conexão interrompida é repetida até três vezes antes de mostrar erro.
 
@@ -331,6 +361,7 @@ de cada versão é gerado ali, a partir do código da tag, e publicado com o SHA
 subhound.pyw      abre a janela e liga a interface ao núcleo
 nucleo.py         o núcleo: provedores, leitura das pastas, correspondência e configuração (só biblioteca padrão)
 embutidas.py      lê e extrai as legendas embutidas em MKV e MP4 (só biblioteca padrão, sem ffmpeg)
+ajustes.py        ajusta a sincronia e a codificação das legendas (só biblioteca padrão)
 ui/index.html     a interface inteira (HTML, CSS e JavaScript num arquivo)
 ui/icone.ico      ícone do programa (origem: docs/img/icon.svg)
 build.py          gera o Subhound.exe com o PyInstaller · o build.bat chama ele
@@ -348,6 +379,10 @@ ligados, enviando o que uma busca de legenda precisa: o título tirado do nome d
 episódio, o idioma e — no OpenSubtitles — a impressão digital do arquivo. Suas credenciais vão apenas para o
 provedor a que pertencem. As legendas embutidas são lidas direto do arquivo de vídeo, sem enviar nada a ninguém.
 
+Com o **aviso de versão nova** ligado, ao abrir o Subhound pergunta à API do GitHub qual é a última versão
+publicada. O pedido leva só o nome e a versão do programa; nada sobre você, seus vídeos ou suas contas.
+Desligue em *Configurações → Sobre*.
+
 ## Aviso
 
 O Subhound é um projeto independente, sem vínculo com OpenSubtitles, SubDL, SubSource, Legendas.net,
@@ -356,7 +391,7 @@ legendas pertencem a quem as criou e enviou.
 
 ## Histórico de versões
 
-Veja o [CHANGELOG.md](CHANGELOG.md).
+Veja o [CHANGELOG.md](CHANGELOG.md). O que vem pela frente está no [ROADMAP.md](ROADMAP.md).
 
 ## Licença
 

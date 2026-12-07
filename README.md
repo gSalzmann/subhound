@@ -46,6 +46,8 @@ it searches.
 - 🏷️ **Filter by provider**: one colored tab per provider, with its count — including the ones that found nothing
 - ⬇️ **One click to download**: the subtitle is saved next to the video with the right name
 - 🎞️ **Embedded subtitles**: shows the subtitles already inside the video, in any language, and extracts the one you pick to a separate file
+- ⏱️ **Sync adjustment**: shifts the subtitle earlier or later and converts between 23.976, 24 and 25 fps, with a preview and undo
+- 🔤 **Accents done right**: subtitles are saved as UTF-8, and old Windows-1252 ones are converted
 - 🧺 **Batch mode**: *Search for all* and *Download best* for every video without a subtitle
 - 📦 **Opens archives for you**: season packs in `.zip` or `.rar` are unpacked and the right episode is picked
 - 🖼️ **Posters and titles**: identifies the movie or series and shows its cover
@@ -54,6 +56,7 @@ it searches.
 - 🔑 **Your accounts, your quotas**: each provider's download limit is always in view, and a provider whose daily limit ran out is skipped
 - 💾 **Portable**: one `.exe`, nothing to install; optionally keeps its settings next to the `.exe`
 - 🌐 **English and Portuguese**: follows the Windows display language automatically
+- 🔔 **New version notice**: on start, checks GitHub for a new version (can be turned off)
 
 ## Screenshots
 
@@ -127,6 +130,28 @@ the internet or any provider's quota.
 - **MKV, WebM, MP4, M4V and MOV** files are read. For most MKV files the extraction takes a moment; when the
   file has no index of its subtitles, the whole video is read and the button shows the percentage.
 - **Download best** does not extract embedded subtitles: that is always your choice, video by video.
+
+### Adjusting the sync
+
+When the subtitle is right but shows up too early or too late, click **Adjust sync**, next to the video's
+name (the button appears once there is a subtitle next to the video):
+
+- **Shift**: in seconds, with the **−** and **+** buttons moving half a second at a time. Positive makes the
+  subtitle show up later; negative, earlier.
+- **Frame rate**: for a subtitle that starts in sync and drifts along the movie — it was made for another
+  release of the video. Converts between **23.976**, **24** and **25 fps**.
+- Before applying, the window shows when the first line will start. After applying, check it in your player
+  and adjust again if needed; **Undo adjustments** puts the file back exactly as it was, while Subhound is
+  open.
+- Works on `.srt`, `.vtt`, `.ass` and `.ssa`. The file is changed in place and keeps its name.
+
+### Accents and encoding
+
+Many subtitles still circulate in **Windows-1252**, the old Windows encoding, and many TVs and players read
+everything as UTF-8 — that is how `Ã©` shows up instead of `é`. With **Save as UTF-8** (on by default, in
+*Settings → Download*), every downloaded or extracted subtitle is written as **UTF-8 with a BOM**, which TVs
+and players recognize. Japanese subtitles in Shift-JIS are converted too. The download message tells you
+when a conversion happened.
 
 ### Download limits
 
@@ -248,9 +273,12 @@ Open them with the gear icon. Nothing is applied until you click **Save**.
 | | Hide subtitles for the hearing impaired (SDH) | off | Hides the ones that describe sounds, like `[music]` |
 | Download | File name | `Movie.srt` | `Movie.srt` or `Movie.en.srt` — with the language in the name, Plex, Jellyfin and Kodi identify it |
 | | If the video already has a subtitle | keep both | Saves the new one under another name, or replaces the old one |
+| | Save as UTF-8 | on | Writes subtitles as UTF-8 with a BOM, converting old ones (Windows-1252, Shift-JIS) |
 | Appearance | Theme | dark | Dark or light |
 | | Accent color | amber | Amber, coral, red, pink, purple, blue, turquoise or green |
 | | Show posters | on | Shows the cover of the movie or series after a search |
+| About | Tell me when a new version is out | on | On start, asks GitHub for the latest version and shows a button at the top when there is a newer one |
+| | Check now | — | Runs the same check right away |
 
 The interface language is not a setting: it is Portuguese when Windows is in Portuguese and English
 otherwise. The default subtitle language follows it (Portuguese (Brazil) or English).
@@ -293,7 +321,9 @@ balance noted for each provider sits next to it, in `cotas.json`, with no creden
 | The *Original file* tab shows **0** | The video has no subtitles inside the file, or its format is not MKV, WebM, MP4 or MOV |
 | An embedded subtitle shows up as **Not extractable** | It is made of images (PGS, VobSub), not text. Turning it into `.srt` would take character recognition, which Subhound does not do |
 | Extracting an embedded subtitle takes long | The video has no index of its subtitles, so the whole file is read; the button shows the percentage. It takes longer on an external or network drive |
-| The subtitle is out of sync | Prefer results marked *made for this file* or *same name*; otherwise try the next one in the list |
+| The subtitle is out of sync | Use **Adjust sync**: a fixed delay is fixed in seconds; if it drifts along the movie, convert the frame rate (23.976 ↔ 25). Or prefer results marked *made for this file* and *same name* |
+| Accents show up garbled (`Ã©`, `Ã£`) | Keep *Settings → Download → Save as UTF-8* on and download the subtitle again |
+| *Check now* says it could not reach GitHub | No internet, or the network blocks GitHub. The version notice is only informative: nothing else depends on it |
 
 A search that hits a dropped connection is tried up to three times before an error is shown.
 
@@ -328,6 +358,7 @@ built there from the tagged source and published with its SHA-256.
 subhound.pyw      opens the window and connects the interface to the core
 nucleo.py         the core: providers, folder scanning, matching and settings (standard library only)
 embutidas.py      reads and extracts the subtitles embedded in MKV and MP4 (standard library only, no ffmpeg)
+ajustes.py        adjusts the sync and the encoding of subtitles (standard library only)
 ui/index.html     the whole interface (HTML, CSS and JavaScript in one file)
 ui/icone.ico      program icon (source: docs/img/icon.svg)
 build.py          builds Subhound.exe with PyInstaller · build.bat calls it
@@ -345,6 +376,10 @@ sending what a subtitle search needs: the title taken from the file name, season
 and — for OpenSubtitles — the file's fingerprint. Your credentials go only to the provider they belong to.
 Embedded subtitles are read straight from the video file, and nothing is sent to anyone.
 
+With the **new version notice** on, Subhound asks the GitHub API for the latest published version when it
+starts. The request carries only the program's name and version; nothing about you, your videos or your
+accounts. Turn it off in *Settings → About*.
+
 ## Disclaimer
 
 Subhound is an independent project, not affiliated with OpenSubtitles, SubDL, SubSource, Legendas.net,
@@ -353,7 +388,7 @@ account. Subtitles belong to their authors and uploaders.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md). What comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## License
 

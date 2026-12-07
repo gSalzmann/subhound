@@ -4,6 +4,25 @@
 
 All notable changes to Subhound. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] — 2026-12-07
+
+### Added
+- **Adjust sync**: a button next to the video's name shifts the subtitle that is next to it (in seconds,
+  earlier or later) and converts its frame rate (23.976, 24 and 25 fps). The window previews when the first
+  line will start, and **Undo adjustments** puts the file back as it was while Subhound is open. Works on
+  `.srt`, `.vtt`, `.ass` and `.ssa`.
+- **Save as UTF-8** (*Settings → Download*, on by default): downloaded and extracted subtitles are written
+  as UTF-8 with a BOM, so TVs and players show the accents right. Old Windows-1252 subtitles (and
+  Shift-JIS, for Japanese) are converted; the download message says so.
+- **New version notice**: on start, Subhound asks GitHub for the latest release and shows a button at the
+  top when there is a newer one. It can be turned off, and checked on demand, in the new *Settings → About*.
+- [ROADMAP.md](ROADMAP.md) with the features planned for the next versions.
+
+### Fixed
+- HTTPS connections no longer fail when Windows has not installed the root certificate a server uses yet:
+  Subhound asks Windows to validate the certificate (which installs the official root) and tries again,
+  still fully verified.
+
 ## [1.3.0] — 2026-12-04
 
 ### Added
@@ -80,6 +99,26 @@ OpenSubtitles).
 ## 🇧🇷 Português
 
 Todas as mudanças relevantes do Subhound. As versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
+
+## [1.4.0] — 07/12/2026
+
+### Adicionado
+- **Ajustar sincronia**: um botão ao lado do nome do vídeo adianta ou atrasa a legenda que está ao lado dele
+  (em segundos) e converte a taxa de quadros (23,976, 24 e 25 fps). A janela mostra quando a primeira fala
+  vai começar, e **Desfazer ajustes** devolve o arquivo como era, enquanto o Subhound estiver aberto.
+  Funciona em `.srt`, `.vtt`, `.ass` e `.ssa`.
+- **Salvar em UTF-8** (*Configurações → Download*, ligado por padrão): as legendas baixadas e extraídas são
+  gravadas em UTF-8 com BOM, e TVs e players mostram os acentos certos. As antigas em Windows-1252 (e em
+  Shift-JIS, no japonês) são convertidas; o aviso do download diz quando isso acontece.
+- **Aviso de versão nova**: ao abrir, o Subhound pergunta ao GitHub qual é a última versão e mostra um
+  botão no topo quando há uma mais nova. Dá para desligar, e procurar na hora, na nova seção
+  *Configurações → Sobre*.
+- [ROADMAP.md](ROADMAP.md) com os recursos planejados para as próximas versões.
+
+### Corrigido
+- As conexões HTTPS não falham mais quando o Windows ainda não instalou o certificado raiz usado por um
+  servidor: o Subhound pede ao Windows para validar o certificado (o que instala a raiz oficial) e tenta de
+  novo, sempre com a verificação completa.
 
 ## [1.3.0] — 04/12/2026
 
