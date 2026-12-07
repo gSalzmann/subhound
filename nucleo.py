@@ -13,6 +13,8 @@ import io
 import json
 import os
 import re
+import socket
+import ssl
 import struct
 import subprocess
 import sys
@@ -29,7 +31,7 @@ from pathlib import Path
 import embutidas
 
 APP_NAME = "Subhound"
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 USER_AGENT = f"{APP_NAME} v{APP_VERSION}"
 
 
@@ -80,7 +82,8 @@ PADROES = {
     "pasta": "", "idioma": "pt-br", "subpastas": True, "filtro": "todos",
     "tema": "escuro", "destaque": "ambar", "posters": True,
     "ocultar_automaticas": False, "ocultar_surdos": False,
-    "idioma_no_nome": False, "substituir": False,
+    "idioma_no_nome": False, "substituir": False, "converter_utf8": True,
+    "verificar_versao": True,
     "embutidas_ativo": True,
     "os_ativo": True, "api_key": "", "usuario": "", "senha": "",
     "subdl_ativo": True, "subdl_api_key": "",
@@ -250,6 +253,19 @@ def destino_legenda(video, idioma, ext=".srt", idioma_no_nome=False, substituir=
     return destino
 
 
+def legendas_do_video(video):
+    """As legendas que estão ao lado do vídeo (Filme.srt, Filme.pt-BR.srt…), pela mesma regra que
+    marca o vídeo como "com legenda"."""
+    video = Path(video)
+    prefixo = video.stem.lower() + "."
+    try:
+        return sorted((a for a in video.parent.iterdir()
+                       if a.is_file() and a.suffix.lower() in EXTENSOES_LEGENDA and a.name.lower().startswith(prefixo)),
+                      key=lambda a: a.name.lower())
+    except OSError:
+        return []
+
+
 def gravar_legenda(destino, conteudo):
     try:
         Path(destino).write_bytes(conteudo)
@@ -320,7 +336,8 @@ def http(url, metodo="GET", cabecalhos=None, corpo=None, timeout=30):
     # passageiras: as consultas são repetidas até 3 vezes. Envios (POST) não,
     # para não correr o risco de gastar duas vezes a cota de download.
     tentativas = 3 if metodo == "GET" else 1
-    for tentativa in range(tentativas):
+    tentativa, raiz_pedida = 0, False
+    while tentativa < tentativas:
         req = urllib.request.Request(url, data=dados, headers=cab, method=metodo)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -332,11 +349,75 @@ def http(url, metodo="GET", cabecalhos=None, corpo=None, timeout=30):
                 erro = erro_leitura
         except urllib.error.URLError as e:
             erro = e.reason
+            # Certificado recusado: a raiz pode só não estar instalada ainda. Depois que o Windows valida
+            # o certificado (e instala a raiz), repete a mesma tentativa — a conexão nem chegou a enviar nada.
+            if isinstance(erro, ssl.SSLCertVerificationError) and not raiz_pedida:
+                raiz_pedida = True
+                if _pedir_raiz_ao_windows(url):
+                    continue
         except (OSError, http_client.HTTPException) as e:
             erro = e
-        if tentativa < tentativas - 1:
-            time.sleep(1.2 * (tentativa + 1))
+        tentativa += 1
+        if tentativa < tentativas:
+            time.sleep(1.2 * tentativa)
     raise ErroAPI(t("Falha de conexão: ", "Connection failed: ") + _explicar_conexao(erro))
+
+
+def _pedir_raiz_ao_windows(url):
+    """O Python só confia nos certificados raiz que já estão instalados no Windows, mas o Windows
+    instala sob demanda as raízes do programa da Microsoft quando ele mesmo valida um certificado.
+    Pega o certificado do servidor (sem confiar nele) e pede ao Windows (CryptoAPI) para montar a
+    cadeia; se ela for válida, a raiz que faltava passa a estar instalada. Devolve True nesse caso.
+    Nada é desligado: a nova tentativa continua com a verificação completa do Python."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        partes = urllib.parse.urlsplit(url)
+        sem_verificar = ssl.create_default_context()
+        sem_verificar.check_hostname = False
+        sem_verificar.verify_mode = ssl.CERT_NONE
+        with socket.create_connection((partes.hostname, partes.port or 443), timeout=10) as s, \
+                sem_verificar.wrap_socket(s, server_hostname=partes.hostname) as tls:
+            der = tls.getpeercert(True)
+
+        class UsoDaChave(ctypes.Structure):      # CERT_ENHKEY_USAGE
+            _fields_ = [("cUsageIdentifier", wintypes.DWORD), ("rgpszUsageIdentifier", ctypes.c_void_p)]
+
+        class Uso(ctypes.Structure):             # CERT_USAGE_MATCH
+            _fields_ = [("dwType", wintypes.DWORD), ("Usage", UsoDaChave)]
+
+        class ParametrosDaCadeia(ctypes.Structure):     # CERT_CHAIN_PARA
+            _fields_ = [("cbSize", wintypes.DWORD), ("RequestedUsage", Uso)]
+
+        crypt = ctypes.WinDLL("crypt32")
+        crypt.CertCreateCertificateContext.restype = ctypes.c_void_p
+        crypt.CertCreateCertificateContext.argtypes = [wintypes.DWORD, ctypes.c_char_p, wintypes.DWORD]
+        crypt.CertGetCertificateChain.restype = wintypes.BOOL
+        crypt.CertGetCertificateChain.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                                                  ctypes.POINTER(ParametrosDaCadeia), wintypes.DWORD, ctypes.c_void_p,
+                                                  ctypes.POINTER(ctypes.c_void_p)]
+        crypt.CertFreeCertificateChain.argtypes = [ctypes.c_void_p]
+        crypt.CertFreeCertificateContext.argtypes = [ctypes.c_void_p]
+        certificado = crypt.CertCreateCertificateContext(0x10001, der, len(der))   # X509_ASN | PKCS_7_ASN
+        if not certificado:
+            return False
+        try:
+            parametros = ParametrosDaCadeia(cbSize=ctypes.sizeof(ParametrosDaCadeia))
+            cadeia = ctypes.c_void_p()
+            if not crypt.CertGetCertificateChain(None, certificado, None, None, ctypes.byref(parametros), 0, None,
+                                                 ctypes.byref(cadeia)) or not cadeia:
+                return False
+            # CERT_CHAIN_CONTEXT começa com cbSize e TrustStatus.dwErrorStatus (0 = cadeia válida)
+            erros = ctypes.cast(cadeia, ctypes.POINTER(wintypes.DWORD))[1]
+            crypt.CertFreeCertificateChain(cadeia)
+            return erros == 0
+        finally:
+            crypt.CertFreeCertificateContext(certificado)
+    except Exception as e:  # noqa: BLE001 - é só uma segunda chance; o erro original é o que se explica
+        print("_pedir_raiz_ao_windows:", e)
+        return False
 
 
 def _explicar_conexao(erro):
@@ -347,6 +428,11 @@ def _explicar_conexao(erro):
                               "the server closed the connection. Try again in a moment.")
     if isinstance(erro, TimeoutError) or "timed out" in texto:
         return t("o servidor demorou demais para responder.", "the server took too long to answer.")
+    if isinstance(erro, ssl.SSLCertVerificationError):
+        return t("o certificado de segurança do servidor não pôde ser conferido. Confira a data e a hora do Windows "
+                 "e se um antivírus ou proxy não está interceptando as conexões.",
+                 "the server's security certificate could not be verified. Check the Windows date and time, and "
+                 "whether an antivirus or proxy is intercepting connections.")
     if "getaddrinfo" in texto or "11001" in texto:
         return t("sem acesso à internet ou o endereço do servidor não foi encontrado.",
                               "no internet access, or the server address was not found.")
@@ -358,6 +444,35 @@ def _json(dados):
         return json.loads(dados.decode("utf-8", "replace"))
     except ValueError:
         return {}
+
+
+# ----------------------------------------------------------------------------
+# Versão nova
+# ----------------------------------------------------------------------------
+
+REPOSITORIO = "gSalzmann/subhound"
+PAGINA_VERSOES = f"https://github.com/{REPOSITORIO}/releases"
+
+
+def _numero_da_versao(texto):
+    return tuple(int(n) for n in re.findall(r"\d+", str(texto))[:3])
+
+
+def versao_nova():
+    """Pergunta ao GitHub qual é a última versão publicada. Devolve {"versao", "url"} quando ela é
+    mais nova que esta, ou None. Só o pedido é enviado: nada sobre o computador ou os vídeos."""
+    status, _, corpo = http(f"https://api.github.com/repos/{REPOSITORIO}/releases/latest",
+                            cabecalhos={"Accept": "application/vnd.github+json"}, timeout=10)
+    if status != 200:
+        raise ErroAPI(f"HTTP {status}")
+    dados = _json(corpo)
+    tag = str(dados.get("tag_name") or "").strip()
+    if not tag or _numero_da_versao(tag) <= _numero_da_versao(APP_VERSION):
+        return None
+    url = str(dados.get("html_url") or "")
+    if not url.startswith(PAGINA_VERSOES + "/"):
+        url = PAGINA_VERSOES + "/latest"
+    return {"versao": tag.lstrip("vV"), "url": url}
 
 
 def nova_opcao(provedor, ref, release, idioma, nomes, video, **extras):

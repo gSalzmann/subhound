@@ -373,6 +373,34 @@ main:not(.so-heroi) #heroi { display: none; }
 .escolha b { display: block; } .escolha span { color: var(--muted); font-size: 12.5px; }
 .escolha[disabled] { opacity: .45; pointer-events: none; }
 
+/* versão nova: pastilha no topo, que abre a página da versão no GitHub */
+.nova-versao { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 10px; flex: none;
+  background: var(--accent-suave); color: var(--accent-texto); font-weight: 600; font-size: 13px; white-space: nowrap; transition: filter .15s; }
+.nova-versao:hover { filter: brightness(1.15); }
+.nova-versao .ic { font-size: 15px; }
+@media (max-width: 1120px) { .nova-versao span { display: none; } .nova-versao { padding: 0 10px; } }
+
+/* ajuste de sincronia */
+.modal.sinc { width: min(580px, 94vw); }
+.sinc-arquivo { margin: 16px 0 4px; }
+.sinc-arquivo .seletor { width: 100%; }
+.sinc-arquivo .seletor select { width: 100%; text-overflow: ellipsis; }
+.sinc-nome { padding: 9px 12px; border-radius: 10px; background: var(--surface-2); overflow-wrap: anywhere; user-select: text; }
+.sinc-info { color: var(--muted); font-size: 12.5px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.sinc-info b { color: var(--text); font-weight: 600; }
+.passos { display: flex; align-items: center; gap: 6px; flex: none; }
+.passos input { width: 86px; height: 36px; text-align: center; border-radius: 10px; background: var(--surface-2);
+  border: 1px solid var(--border); outline: none; user-select: text; cursor: text; font-variant-numeric: tabular-nums; }
+.passos input:focus { border-color: var(--accent); }
+.passos .btn-icone { width: 32px; height: 32px; border: 1px solid var(--border); font-size: 17px; font-weight: 600; color: var(--text); }
+.ajuste .seletor select { padding-left: 12px; }
+.sinc-previa { margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); color: var(--muted);
+  font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sinc-previa b { color: var(--accent-texto); }
+.modal-acoes .espaco { flex: 1; }
+.cabecalho .nome-arquivo .btn { flex: none; margin-left: 4px; height: 26px; padding: 0 9px; font-size: 12.5px; border-radius: 7px; gap: 6px; }
+.cabecalho .nome-arquivo .btn .ic { font-size: 14px; }
+
 /* ───────────── Configurações ───────────── */
 .modal.grande { width: min(860px, 95vw); height: min(640px, 92vh); padding: 0; overflow: hidden;
   display: grid; grid-template-columns: 196px 1fr; grid-template-rows: 1fr auto; }
@@ -438,6 +466,7 @@ main:not(.so-heroi) #heroi { display: none; }
       <i data-ic="camadas"></i><span data-en="Subfolders">Subpastas</span>
     </button>
     <div class="espaco"></div>
+    <button class="nova-versao" id="novaVersao" hidden></button>
     <div class="cotas-area" id="cotasArea" hidden>
       <button class="cotas" id="cotas" aria-expanded="false" title="Limites de download dos provedores" data-en-title="Download limits of the providers"></button>
       <div class="cotas-painel" id="cotasPainel" hidden></div>
@@ -500,6 +529,7 @@ const ICONES = {
   email: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-10 6L2 7"/>',
   nuvem: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
   paleta: '<circle cx="13.5" cy="6.5" r=".6"/><circle cx="17.5" cy="10.5" r=".6"/><circle cx="8.5" cy="7.5" r=".6"/><circle cx="6.5" cy="12.5" r=".6"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C22 6.01 17.46 2 12 2z"/>',
+  relogio: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   caixa: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
 };
 const MARCA = '<svg class="marca-svg" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(-.5 -4) rotate(7 30 28)"><path d="M13 41 C9 31 11 15 25 12 C32 10.5 38 14 40 20 L53 22.5 C56.5 22 59.5 24.5 59 28 C58.8 30 57.5 31 56.5 31.5 C57.5 35 55 39.5 50 39.5 C46 39.5 44 37.5 41 38 C36 39 33 44 27 45.5 C21 47 15 46 13 41 Z"/><path class="orelha" d="M21 17 C13 19 6 31 8.5 45 C9.5 51.5 16 53 19.5 47.5 C24 40 27 29 28 21 C28.3 17 24.5 15 21 17 Z"/><circle class="olho" cx="35" cy="21.3" r="1.9"/></g><path class="linhas" d="M29 49 H54.5 M29 56.6 H43"/></svg>';
@@ -563,7 +593,7 @@ const DESTAQUES = {
 const CHAVES_CONTA = ['embutidas_ativo', 'os_ativo', 'api_key', 'usuario', 'senha', 'subdl_ativo', 'subdl_api_key',
   'legendasnet_ativo', 'legendasnet_email', 'legendasnet_senha', 'subsource_ativo', 'subsource_api_key', 'gestdown_ativo'];
 const CHAVES_CFG = [...CHAVES_CONTA, 'idioma', 'subpastas', 'tema', 'destaque', 'posters',
-  'ocultar_automaticas', 'ocultar_surdos', 'idioma_no_nome', 'substituir'];
+  'ocultar_automaticas', 'ocultar_surdos', 'idioma_no_nome', 'substituir', 'converter_utf8', 'verificar_versao'];
 
 /* ───────────── Utilitários ───────────── */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1058,7 +1088,8 @@ function desenharDetalhe() {
         <h1>${esc(v.obra || v.titulo)}</h1>
         <div class="meta">${meta}${selos(v)}</div>
         <div class="nome-arquivo"><span class="mono" title="${esc(v.nome)}">${esc((v.pasta ? v.pasta + '\\' : '') + v.nome)}</span>
-          <button class="btn-icone" data-acao="explorer" title="${t('Mostrar o arquivo na pasta', 'Show the file in its folder')}">${ic('abrir')}</button></div>
+          <button class="btn-icone" data-acao="explorer" title="${t('Mostrar o arquivo na pasta', 'Show the file in its folder')}">${ic('abrir')}</button>
+          ${v.tem_legenda ? `<button class="btn fantasma" data-acao="sincronia" title="${t('Adiantar ou atrasar a legenda que está ao lado do vídeo', 'Shift the subtitle that is next to the video')}">${ic('relogio')}${t('Ajustar sincronia', 'Adjust sync')}</button>` : ''}</div>
       </div>
     </div>
     <div class="corpo">${corpo}</div>`;
@@ -1152,8 +1183,9 @@ async function baixarOpcao(v, o, silencioso, como) {
     o.estado = 'baixada'; v.tem_legenda = true; v.baixada = r.arquivo;
     if (v.i === S.sel) S.manter = v.i;
     if (r.aviso) avisar('info', r.aviso);
-    if (!silencioso) avisar('ok', o.embutida ? t(`Legenda extraída para um arquivo ao lado do vídeo: ${r.arquivo}`, `Subtitle extracted to a file next to the video: ${r.arquivo}`)
-      : t(`Legenda salva ao lado do vídeo: ${r.arquivo}`, `Subtitle saved next to the video: ${r.arquivo}`));
+    if (!silencioso) avisar('ok', (o.embutida ? t(`Legenda extraída para um arquivo ao lado do vídeo: ${r.arquivo}`, `Subtitle extracted to a file next to the video: ${r.arquivo}`)
+      : t(`Legenda salva ao lado do vídeo: ${r.arquivo}`, `Subtitle saved next to the video: ${r.arquivo}`))
+      + (r.convertida ? t(' · acentos convertidos para UTF-8', ' · accents converted to UTF-8') : ''));
   } else {
     o.estado = null;
     if (r.sem_chave) abrirConfig('provedores', r.erro);
@@ -1266,13 +1298,147 @@ function abrirModal(html, aoMontar) {
 }
 function fecharModal() { $('#fundo-modal').hidden = true; $('#fundo-modal').innerHTML = ''; }
 
+/* ───────────── Sincronia ───────────── */
+// Adianta ou atrasa a legenda que já está ao lado do vídeo e converte a taxa de quadros. O arquivo muda no
+// lugar; enquanto o Subhound estiver aberto, "Desfazer" volta ao que ele era antes do primeiro ajuste.
+const PARES_FPS = [[25, 23.976], [23.976, 25], [25, 24], [24, 25], [24, 23.976], [23.976, 24]];
+const fps = n => t(String(n).replace('.', ','), String(n));
+function horario(ms) {
+  ms = Math.max(0, Math.round(ms));
+  const p = (n, c = 2) => String(n).padStart(c, '0');
+  return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${t(',', '.')}${p(ms % 1000, 3)}`;
+}
+const lerSegundos = s => { const txt = String(s).trim().replace(',', '.').replace('−', '-'); return /^[-+]?\d*\.?\d+$/.test(txt) ? parseFloat(txt) : NaN; };
+const escreverSegundos = n => t(String(n).replace('.', ','), String(n));
+const falas = n => n === 1 ? t('1 fala', '1 line') : `${numero(n)} ${t('falas', 'lines')}`;
+
+async function abrirSincronia(v) {
+  const r = await chamar('legendas', v.i);
+  if (!r.ok) { avisar('erro', r.erro); return; }
+  if (!r.legendas.length) { avisar('info', t('Não há legenda ao lado deste vídeo.', 'There is no subtitle next to this video.')); return; }
+  const lista = r.legendas;
+  // a recém-baixada, senão a primeira .srt, senão qualquer uma que dê para ajustar
+  const inicial = lista.find(l => l.nome === v.baixada && l.ajustavel) || lista.find(l => l.ajustavel && /\.srt$/i.test(l.nome))
+    || lista.find(l => l.ajustavel) || lista[0];
+  const E = { nome: inicial.nome, desloc: '0', fps: '', ocupado: false };
+  const atual = () => lista.find(l => l.nome === E.nome);
+  const par = () => E.fps ? E.fps.split('>').map(Number) : null;
+  const valido = () => { const d = lerSegundos(E.desloc); return atual().ajustavel && isFinite(d) && Math.abs(d) <= 3600 && (d !== 0 || !!par()); };
+
+  abrirModal('', m => {
+    m.classList.add('sinc');
+    const previa = () => {
+      const l = atual(), el = $('.sinc-previa', m), b = $('[data-aplicar]', m);
+      if (!el) return;
+      const d = lerSegundos(E.desloc), pr = par();
+      el.innerHTML = valido() ? t(`A primeira fala passa a começar em <b>${horario(l.primeira * (pr ? pr[0] / pr[1] : 1) + d * 1000)}</b>.`,
+          `The first line will start at <b>${horario(l.primeira * (pr ? pr[0] / pr[1] : 1) + d * 1000)}</b>.`)
+        : isFinite(d) && Math.abs(d) <= 3600 ? t('Escolha quantos segundos adiantar ou atrasar, ou a taxa de quadros.', 'Choose how many seconds to shift, or the frame rate.')
+        : t('Digite um número de segundos, como 1,5 ou -2.', 'Type a number of seconds, like 1.5 or -2.');
+      if (b) b.disabled = !valido() || E.ocupado;
+    };
+    const desenhar = () => {
+      const l = atual(), seta = ic('seta').replace('class="ic"', 'class="ic seta"');
+      m.innerHTML = `
+        <h2>${ic('relogio')}${t('Ajustar sincronia', 'Adjust sync')}</h2>
+        <p>${t('Para a legenda que aparece adiantada ou atrasada. O arquivo é alterado no lugar e, enquanto o Subhound estiver aberto, dá para desfazer.',
+          'For a subtitle that shows up too early or too late. The file is changed in place and, while Subhound is open, you can undo it.')}</p>
+        <div class="sinc-arquivo">
+          ${lista.length > 1 ? `<label class="seletor">${ic('legenda')}<select data-legenda>${lista.map(x =>
+            `<option value="${esc(x.nome)}"${x.nome === E.nome ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>${seta}</label>`
+            : `<div class="mono sinc-nome">${esc(l.nome)}</div>`}
+          <div class="sinc-info">${l.ajustavel
+            ? `<b>${falas(l.falas)}</b> · ` + t(`a primeira começa em <b>${horario(l.primeira)}</b>`, `the first one starts at <b>${horario(l.primeira)}</b>`)
+              + (l.ajustada ? t(' · já ajustada', ' · already adjusted') : '')
+            : esc(l.motivo)}</div>
+        </div>
+        ${l.ajustavel ? `
+        <div class="ajuste"><div class="rot"><b>${t('Adiantar ou atrasar', 'Shift')}</b>
+          <span>${t('Em segundos. Positivo: a legenda aparece depois. Negativo: aparece antes.', 'In seconds. Positive: the subtitle shows up later. Negative: earlier.')}</span></div>
+          <div class="passos"><button class="btn-icone" data-passo="-0.5" title="${t('-0,5 s', '-0.5 s')}">−</button>
+            <input data-desloc value="${esc(E.desloc)}" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="${t('Segundos', 'Seconds')}">
+            <button class="btn-icone" data-passo="0.5" title="${t('+0,5 s', '+0.5 s')}">+</button></div></div>
+        <div class="ajuste"><div class="rot"><b>${t('Taxa de quadros', 'Frame rate')}</b>
+          <span>${t('Para a legenda que vai saindo de sincronia aos poucos, ao longo do filme.', 'For a subtitle that drifts out of sync little by little along the movie.')}</span></div>
+          <label class="seletor"><select data-fps>${['', ...PARES_FPS.map(x => x.join('>'))].map(val => {
+            const [a, b] = val.split('>');
+            return `<option value="${val}"${val === E.fps ? ' selected' : ''}>${val ? t(`Legenda ${fps(a)} → vídeo ${fps(b)} fps`, `Subtitle ${a} → video ${b} fps`) : t('Não converter', 'Do not convert')}</option>`;
+          }).join('')}</select>${seta}</label></div>
+        <div class="sinc-previa"></div>` : ''}
+        <div class="modal-acoes">
+          ${l.ajustada ? `<button class="btn fantasma" data-desfazer ${E.ocupado ? 'disabled' : ''}>${ic('atualizar')}${t('Desfazer ajustes', 'Undo adjustments')}</button>` : ''}
+          <div class="espaco"></div>
+          <button class="btn fantasma" data-fechar>${t('Fechar', 'Close')}</button>
+          ${l.ajustavel ? `<button class="btn primario" data-aplicar>${ic('certo')}${t('Aplicar', 'Apply')}</button>` : ''}
+        </div>`;
+      previa();
+    };
+    desenhar();
+
+    m.addEventListener('input', e => {
+      if (e.target.matches('[data-desloc]')) { E.desloc = e.target.value; previa(); }
+      else if (e.target.matches('[data-fps]')) { E.fps = e.target.value; previa(); }
+      else if (e.target.matches('[data-legenda]')) { E.nome = e.target.value; desenhar(); }
+    });
+    m.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-desloc]') && valido()) $('[data-aplicar]', m).click(); });
+    m.addEventListener('click', async e => {
+      const b = e.target.closest('button');
+      if (!b || E.ocupado) return;
+      const l = atual();
+      if (b.dataset.passo) {
+        const d = (isFinite(lerSegundos(E.desloc)) ? lerSegundos(E.desloc) : 0) + Number(b.dataset.passo);
+        E.desloc = escreverSegundos(Math.round(d * 1000) / 1000);
+        $('[data-desloc]', m).value = E.desloc;
+        previa();
+      } else if (b.matches('[data-aplicar]') && valido()) {
+        const d = lerSegundos(E.desloc), pr = par();
+        E.ocupado = true; previa();
+        const r = await chamar('ajustar_legenda', v.i, l.nome, Math.round(d * 1000), pr ? pr[0] : 0, pr ? pr[1] : 0);
+        E.ocupado = false;
+        if (!r.ok) { avisar('erro', r.erro); previa(); return; }
+        Object.assign(l, { falas: r.falas, primeira: r.primeira, ajustada: true });
+        const feito = [d > 0 ? t(`atrasada ${escreverSegundos(d)} s`, `delayed by ${d} s`) : d < 0 ? t(`adiantada ${escreverSegundos(-d)} s`, `moved ${-d} s earlier`) : '',
+          pr ? `${fps(pr[0])} → ${fps(pr[1])} fps` : ''].filter(Boolean).join(t(' e ', ' and '));
+        avisar('ok', t(`Legenda ${feito} (${falas(r.falas)}). Confira no player.`, `Subtitle ${feito} (${falas(r.falas)}). Check it in your player.`));
+        Object.assign(E, { desloc: '0', fps: '' });
+        if (m.isConnected) desenhar();
+      } else if (b.matches('[data-desfazer]')) {
+        E.ocupado = true;
+        const r = await chamar('desfazer_ajuste', v.i, l.nome);
+        E.ocupado = false;
+        if (!r.ok) { avisar('erro', r.erro); return; }
+        Object.assign(l, { falas: r.falas, primeira: r.primeira, ajustada: false });
+        avisar('ok', t('A legenda voltou a ser como era antes dos ajustes.', 'The subtitle is back to how it was before the adjustments.'));
+        if (m.isConnected) desenhar();
+      }
+    });
+  });
+}
+
+/* ───────────── Versão nova ───────────── */
+function desenharNovaVersao() {
+  const b = $('#novaVersao'), n = S.novaVersao;
+  b.hidden = !n;
+  if (!n) return;
+  b.innerHTML = ic('baixar') + `<span>${t(`Versão ${esc(n.versao)} disponível`, `Version ${esc(n.versao)} available`)}</span>`;
+  b.title = t(`Abrir a página da versão ${n.versao} no GitHub`, `Open the version ${n.versao} page on GitHub`);
+}
+async function procurarVersao() {
+  const r = await chamar('versao_nova');
+  if (r.ok) { S.novaVersao = r.nova || null; desenharNovaVersao(); }
+  return r;
+}
+
 /* ───────────── Configurações ───────────── */
 const SECOES = [['provedores', 'nuvem', ['Provedores', 'Providers']], ['busca', 'lupa', ['Busca', 'Search']],
-  ['download', 'baixar', ['Download', 'Download']], ['aparencia', 'paleta', ['Aparência', 'Appearance']]];
+  ['download', 'baixar', ['Download', 'Download']], ['aparencia', 'paleta', ['Aparência', 'Appearance']],
+  ['sobre', 'info', ['Sobre', 'About']]];
+const PAGINA_PROJETO = 'https://github.com/gSalzmann/subhound/';
 
 function abrirConfig(secao = 'provedores', alerta = '') {
   const F = { ...S.cfg };             // cópia de trabalho: só vale depois de "Salvar"
   const testes = {};                  // resultado do "Testar conexão" de cada provedor
+  let versao = null;                  // resultado do "Procurar agora" da seção Sobre
 
   const liga = k => `<button class="liga" role="switch" aria-checked="${!!F[k]}" data-liga="${k}"></button>`;
   const ajuste = (titulo, texto, controle) =>
@@ -1332,13 +1498,30 @@ function abrirConfig(secao = 'provedores', alerta = '') {
         segmento('idioma_no_nome', [[false, t('Filme.srt', 'Movie.srt')], [true, t('Filme.pt-BR.srt', 'Movie.en.srt')]]))}
       ${ajuste(t('Se o vídeo já tiver legenda', 'If the video already has a subtitle'),
         t('Manter as duas salva a nova com outro nome, sem apagar a antiga.', 'Keep both saves the new one under another name, without deleting the old one.'),
-        segmento('substituir', [[false, t('Manter as duas', 'Keep both')], [true, t('Substituir', 'Replace')]]))}`,
+        segmento('substituir', [[false, t('Manter as duas', 'Keep both')], [true, t('Substituir', 'Replace')]]))}
+      ${ajuste(t('Salvar em UTF-8', 'Save as UTF-8'),
+        t('Corrige os acentos trocados (Ã§ no lugar de ç) em TVs e players: legendas antigas, em Windows-1252, são convertidas.',
+          'Fixes garbled accents (Ã© instead of é) on TVs and players: old Windows-1252 subtitles are converted.'), liga('converter_utf8'))}`,
     aparencia: () => `<h3>${t('Aparência', 'Appearance')}</h3><p>${t('Cores e imagens da janela.', 'Colors and images of the window.')}</p>
       ${ajuste(t('Tema', 'Theme'), t('Escuro ou claro.', 'Dark or light.'), segmento('tema', [['escuro', t('Escuro', 'Dark')], ['claro', t('Claro', 'Light')]]))}
       ${ajuste(t('Cor de destaque', 'Accent color'), t('Usada nos botões principais e nos itens selecionados.', 'Used on the main buttons and on selected items.'),
         `<div class="cores">${Object.entries(DESTAQUES).map(([id, d]) =>
           `<button data-seg="destaque" data-v="${id}" title="${t(...d.nome)}" style="--c:${d.a}" aria-pressed="${F.destaque === id}"></button>`).join('')}</div>`)}
       ${ajuste(t('Mostrar pôsteres', 'Show posters'), t('Exibe a capa do filme ou da série depois da busca.', 'Shows the cover of the movie or series after the search.'), liga('posters'))}`,
+    sobre: () => {
+      const estado = !versao ? (S.novaVersao ? t(`A versão ${esc(S.novaVersao.versao)} está disponível.`, `Version ${esc(S.novaVersao.versao)} is available.`)
+          : t('Confere agora se saiu uma versão nova.', 'Checks now whether a new version is out.'))
+        : versao.estado === 'testando' ? `<span class="giro"></span> ${t('Consultando…', 'Checking…')}` : esc(versao.texto);
+      return `<h3>${t('Sobre', 'About')}</h3><p>Subhound ${esc(S.cfg.versao)} · ${t('código aberto, licença MIT', 'open source, MIT license')}</p>
+      ${ajuste(t('Avisar quando houver versão nova', 'Tell me when a new version is out'),
+        t('Ao abrir, o Subhound pergunta ao GitHub qual é a última versão. Nada sobre você ou seus vídeos é enviado.',
+          'On start, Subhound asks GitHub for the latest version. Nothing about you or your videos is sent.'), liga('verificar_versao'))}
+      ${ajuste(t('Procurar agora', 'Check now'), estado, `<button class="btn suave pequeno" data-versao ${versao && versao.estado === 'testando' ? 'disabled' : ''}>${ic('atualizar')}${t('Procurar', 'Check')}</button>`)}
+      <div class="prov-acoes">
+        <button class="btn fantasma pequeno" data-link="${PAGINA_PROJETO}">${ic('abrir')}${t('Página do projeto', 'Project page')}</button>
+        <button class="btn fantasma pequeno" data-link="${PAGINA_PROJETO}releases/">${ic('abrir')}${t('Todas as versões', 'All versions')}</button>
+      </div>`;
+    },
   };
 
   abrirModal('', m => {
@@ -1380,6 +1563,14 @@ function abrirConfig(secao = 'provedores', alerta = '') {
         testes[id] = r.ok ? { estado: 'ok', texto: r.mensagem } : { estado: 'erro', texto: r.erro };
         if (!$('#fundo-modal').hidden && m.isConnected) desenhar();
       }
+      else if (alvo('[data-versao]')) {
+        versao = { estado: 'testando' }; desenhar();
+        const r = await procurarVersao();
+        versao = { estado: r.ok ? 'ok' : 'erro', texto: !r.ok ? t('Não consegui consultar o GitHub: ', 'Could not reach GitHub: ') + r.erro
+          : r.nova ? t(`A versão ${r.nova.versao} está disponível: use o botão no topo da janela.`, `Version ${r.nova.versao} is available: use the button at the top of the window.`)
+          : t(`Você já tem a versão mais nova (${S.cfg.versao}).`, `You already have the latest version (${S.cfg.versao}).`) };
+        if (!$('#fundo-modal').hidden && m.isConnected) desenhar();
+      }
       else if (alvo('[data-salvar]')) salvarConfig(F);
     });
   });
@@ -1398,6 +1589,7 @@ async function salvarConfig(F) {
   desenharTudo();
   avisar('ok', t('Configurações salvas.', 'Settings saved.'), 2500);
   if (mudou('subpastas') && S.cfg.pasta) carregarPasta(S.cfg.pasta);
+  if (mudou('verificar_versao')) { if (S.cfg.verificar_versao) procurarVersao(); else { S.novaVersao = null; desenharNovaVersao(); } }
 }
 
 /* ───────────── Eventos ───────────── */
@@ -1426,6 +1618,7 @@ document.addEventListener('click', e => {
     else if (acao === 'cancelar-lote' && S.lote) { S.lote.cancelar = true; S.lote.texto = t('Cancelando…', 'Cancelling…'); desenharRodape(); }
     else if (acao === 'buscar' && v) buscarVideo(v);
     else if (acao === 'explorer' && v) chamar('mostrar_no_explorer', v.i);
+    else if (acao === 'sincronia' && v) abrirSincronia(v);
     else if (acao === 'baixar' && v) {
       const alvo = e.target.closest('[data-id]').dataset;
       baixarOpcao(v, v.opcoes.find(o => o.id === alvo.id), false, alvo.como);
@@ -1449,6 +1642,7 @@ function selecionar(i, rolar) {
 
 $('#btnPasta').onclick = escolherPasta;
 $('#btnConfig').onclick = () => abrirConfig();
+$('#novaVersao').onclick = () => { if (S.novaVersao) chamar('abrir_link', S.novaVersao.url); };
 $('#btnSub').onclick = () => {
   S.cfg.subpastas = !S.cfg.subpastas;
   desenharTopo();
@@ -1495,6 +1689,7 @@ async function iniciar() {
   desenharTudo();
   document.body.classList.add('pronto');
   atualizarCotas();
+  if (S.cfg.verificar_versao) procurarVersao();        // em segundo plano: não atrasa a abertura
   if (S.cfg.pasta) await carregarPasta(S.cfg.pasta);
   if (!algumProvedorPronto()) abrirConfig('provedores', t('Ligue ao menos um provedor de legendas para começar.', 'Turn on at least one subtitle provider to get started.'));
   else if (!algumaCredencial())

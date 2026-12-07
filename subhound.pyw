@@ -29,6 +29,7 @@ CONGELADO = bool(getattr(sys, "frozen", False))
 AQUI = Path(getattr(sys, "_MEIPASS", "") or Path(__file__).resolve().parent)
 sys.path.insert(0, str(AQUI))
 
+import ajustes  # noqa: E402
 import nucleo  # noqa: E402
 
 # Idioma da interface: o do Windows; --lang pt / --lang en força um deles (para testes).
@@ -63,7 +64,10 @@ TITULO = "Subhound"
 ICONE = AQUI / "ui" / "icone.ico"
 CORES_JANELA = {"escuro": "#0E1014", "claro": "#F4F5F8"}
 SITES_PERMITIDOS = ("https://www.opensubtitles.com/", "https://opensubtitles.com/",
-                    "https://subdl.com/", "https://legendas.net/", "https://subsource.net/")
+                    "https://subdl.com/", "https://legendas.net/", "https://subsource.net/",
+                    f"https://github.com/{nucleo.REPOSITORIO}/")
+# Os fps que o ajuste de sincronia aceita (a legenda foi feita para um, o vídeo tem outro).
+FPS_VALIDOS = (23.976, 24.0, 25.0, 29.97, 30.0)
 
 
 def estilizar_janela(janela, tema):
@@ -110,6 +114,7 @@ class Api:
         self._obras = {}          # (vídeo, idioma) -> obra identificada pelo OpenSubtitles
         self._provedores = None
         self._janela = None
+        self._originais = {}      # legenda -> bytes de antes do primeiro ajuste de sincronia (para desfazer)
 
     # ---------- internos ----------
 
@@ -263,16 +268,21 @@ class Api:
                 conteudo, ext, extra = p.obter(ref, video, info, self._progresso(i, ref))
             else:
                 conteudo, ext, extra = p.obter(ref, video, info)
+            origem = ""
+            if c["converter_utf8"]:     # acentos certos em TVs e players: sempre UTF-8 com BOM
+                conteudo, origem = ajustes.para_utf8(conteudo, ext, idioma)
             # o nome segue as opções de Download, venha a legenda de um provedor ou de dentro do vídeo
             destino = nucleo.destino_legenda(video, idioma, ext, c["idioma_no_nome"], c["substituir"])
             nucleo.gravar_legenda(destino, conteudo)
+            self._originais.pop(str(destino), None)
         except nucleo.ErroAPI as e:
             return {"ok": False, "erro": str(e), "cota": self._cota(p, False)}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "erro": t(f"Erro inesperado: {e}", f"Unexpected error: {e}")}
         self._videos[int(i)]["tem_legenda"] = True
         return {"ok": True, "arquivo": destino.name, "provedor": provedor,
-                "cota": self._cota(p, False), "aviso": extra.get("aviso")}
+                "cota": self._cota(p, False), "aviso": extra.get("aviso"),
+                "convertida": origem not in ("", "utf-8", "utf-8-sig")}
 
     def _progresso(self, i, ref):
         """Avisa a página do andamento de uma extração demorada (o vídeo inteiro precisa ser lido)."""
@@ -288,6 +298,90 @@ class Api:
             except Exception:  # noqa: BLE001 - o andamento é só informativo
                 pass
         return avisar
+
+    # ---------- sincronia ----------
+
+    @staticmethod
+    def _explicar_ajuste(erro):
+        return {
+            "formato": t("Só dá para ajustar a sincronia de legendas .srt, .vtt, .ass e .ssa.",
+                         "Sync can only be adjusted in .srt, .vtt, .ass and .ssa subtitles."),
+            "sem_tempos": t("Não encontrei os horários das falas nesta legenda.",
+                            "Could not find the timings of the lines in this subtitle."),
+            "texto": t("Este arquivo não parece uma legenda de texto.", "This file does not look like a text subtitle."),
+        }.get(str(erro), str(erro))
+
+    def _legenda(self, i, nome):
+        """O arquivo de legenda `nome` ao lado do vídeo i (só aceita os que a lista mostra)."""
+        arq = next((a for a in nucleo.legendas_do_video(self._video(i)) if a.name == nome), None)
+        if arq is None:
+            raise nucleo.ErroAPI(t("A legenda não está mais na pasta.", "The subtitle is no longer in the folder."))
+        return arq
+
+    def _ler_legenda(self, arq):
+        if arq.stat().st_size > ajustes.TAMANHO_MAXIMO:
+            raise ajustes.ErroAjuste("texto")
+        lido = ajustes.decodificar(arq.read_bytes(), self._config()["idioma"].split(",")[0])
+        if lido is None:
+            raise ajustes.ErroAjuste("texto")
+        return lido
+
+    def legendas(self, i):
+        """As legendas ao lado do vídeo, com o número de falas e o início da primeira."""
+        itens = []
+        for arq in nucleo.legendas_do_video(self._video(i)):
+            item = {"nome": arq.name, "ajustada": str(arq) in self._originais}
+            try:
+                texto, _ = self._ler_legenda(arq)
+                item.update(ajustes.resumo(texto, arq.suffix), ajustavel=True)
+                if not item["falas"]:
+                    raise ajustes.ErroAjuste("sem_tempos")
+            except (OSError, ajustes.ErroAjuste) as e:
+                item.update(ajustavel=False, motivo=self._explicar_ajuste(e) if isinstance(e, ajustes.ErroAjuste) else str(e))
+            itens.append(item)
+        return {"ok": True, "legendas": itens}
+
+    def ajustar_legenda(self, i, nome, deslocamento_ms, fps_legenda, fps_video):
+        """Adianta/atrasa (ms; positivo = a legenda aparece depois) e converte a taxa de quadros."""
+        try:
+            arq = self._legenda(i, nome)
+            deslocamento = float(deslocamento_ms or 0)
+            de, para = float(fps_legenda or 0), float(fps_video or 0)
+            if abs(deslocamento) > 3600000 or (de or para) and (de not in FPS_VALIDOS or para not in FPS_VALIDOS):
+                return {"ok": False, "erro": t("Ajuste fora do intervalo aceito.", "Adjustment out of the accepted range.")}
+            original = arq.read_bytes()
+            texto, codificacao = self._ler_legenda(arq)
+            novo, falas = ajustes.ajustar(texto, arq.suffix, deslocamento, de / para if de and para else 1.0)
+            nucleo.gravar_legenda(arq, ajustes.codificar(novo, codificacao, self._config()["converter_utf8"]))
+            self._originais.setdefault(str(arq), original)
+            return {"ok": True, "falas": falas, **ajustes.resumo(novo, arq.suffix)}
+        except ajustes.ErroAjuste as e:
+            return {"ok": False, "erro": self._explicar_ajuste(e)}
+        except (nucleo.ErroAPI, OSError, ValueError) as e:
+            return {"ok": False, "erro": str(e)}
+
+    def desfazer_ajuste(self, i, nome):
+        """Volta a legenda ao que era antes do primeiro ajuste feito nesta sessão."""
+        try:
+            arq = self._legenda(i, nome)
+            original = self._originais.get(str(arq))
+            if original is None:
+                return {"ok": False, "erro": t("Não há ajuste para desfazer.", "There is no adjustment to undo.")}
+            nucleo.gravar_legenda(arq, original)
+            del self._originais[str(arq)]
+            texto, _ = self._ler_legenda(arq)
+            return {"ok": True, **ajustes.resumo(texto, arq.suffix)}
+        except (ajustes.ErroAjuste, nucleo.ErroAPI, OSError) as e:
+            return {"ok": False, "erro": self._explicar_ajuste(e) if isinstance(e, ajustes.ErroAjuste) else str(e)}
+
+    # ---------- versão nova ----------
+
+    def versao_nova(self):
+        """Consulta o GitHub (a página só chama isto com a opção ligada)."""
+        try:
+            return {"ok": True, "nova": nucleo.versao_nova()}
+        except Exception as e:  # noqa: BLE001 - o aviso é só informativo
+            return {"ok": False, "erro": str(e)}
 
     # ---------- limites de download ----------
 
